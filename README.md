@@ -6,7 +6,7 @@ This prototype inventories a library during a continuous browser camera sweep, k
 
 ## Setup in under 15 minutes
 
-Requires Python 3.12, a Chromium browser with microphone and camera access, and a free-tier Google AI Studio key. The model defaults were checked against Google's current documentation on October 10, 2026. Free-tier quotas and model access depend on your project. Do not enable billing for this student build. This app cannot inspect your project's billing settings and does not automatically switch providers or models.
+Requires Python 3.12, Chrome or Edge on a laptop, or Safari on an iPhone, with microphone and camera access, and a free-tier Google AI Studio key. The model defaults were checked against Google's current documentation on October 10, 2026. Free-tier quotas and model access depend on your project. Do not enable billing for this student build. This app cannot inspect your project's billing settings and does not automatically switch providers or models.
 
 Windows PowerShell, from this repository:
 
@@ -94,7 +94,7 @@ Art defaults to appraisal. An explicit claimant statement can establish that it 
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Thirty-two offline regression tests passed during initial development. They exercise synthetic geometry, duplicate and conflicting observations, ownership exclusion, price rejection, currency conversion and arithmetic. They are not evidence of any assignment accuracy bar. Test fixtures never populate the live inventory.
+Forty-five offline regression tests passed, including hosted access checks. They exercise synthetic geometry, duplicate and conflicting observations, ownership exclusion, price rejection, currency conversion and arithmetic. They are not evidence of any assignment accuracy bar. Test fixtures never populate the live inventory.
 
 Collect the required data in `Ground_Truth_and_Results.xlsx`. Copy the supplied JSON record formats into `ground_truth.json` when using the evaluator. Map physical shelf positions to system IDs after capture. Never pass ground truth into the live model, price pipeline or measurement functions.
 

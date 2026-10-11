@@ -9,7 +9,7 @@ const css = await fs.readFile(new URL('style.css',root),'utf8');
 await fs.mkdir(new URL('../../test-artifacts/ui-preview/',import.meta.url),{recursive:true});
 const dom = new JSDOM(html,{url:'http://127.0.0.1:4178/',runScripts:'outside-only'});
 const w = dom.window, el = id => w.document.getElementById(id);
-let mediaStops = 0, audioPlays = 0, apiCalls = [], denyMedia = false;
+let mediaStops = 0, audioPlays = 0, apiCalls = [], denyMedia = false, unlocked = true;
 const blank = () => ({status:'capturing',books:[],items:[],review_queue:[],room:{floor_area_m2:null,wall_area_m2:null,shelved_wall_area_m2:null},totals:{book_count:0,books_identified:0,shelf_run_m:null}});
 let packet = blank(), zone = 'unit1-row1';
 async function savePreview(name) {
@@ -21,7 +21,11 @@ w.fetch = async (url,options) => {
   const body = options?.body ? JSON.parse(options.body) : undefined;
   apiCalls.push({url,body});
   let result;
-  if (url === '/api/health') result = {has_api_key:true};
+  if (url === '/api/health') result = {has_api_key:unlocked,access_required:!unlocked};
+  else if (url === '/api/unlock') {
+    if (body.access_code !== 'fixture-code') return {ok:false,status:401,json:async()=>({detail:'That access code did not match'})};
+    unlocked=true;result={ok:true};
+  }
   else if (url === '/api/sweeps') result = {id:'fixture-room',packet:blank()};
   else if (url.endsWith('/calibrate')) result = {packet};
   else if (url.endsWith('/second-country')) result = {complete:false};
@@ -136,5 +140,19 @@ assert.equal(w.document.body.dataset.phase,'prepare');
 assert.match(el('status').textContent,/access was blocked/);
 assert.equal(el('start').disabled,false);
 assert.equal(mediaStops,2,'A denied retry must not activate capture');
+unlocked=false;w.applyHealth({has_api_key:false,access_required:true});
+assert.equal(w.document.body.dataset.locked,'true');
+assert.equal(el('access-panel').hidden,false);
+assert.equal(el('start').disabled,true);
+el('access-code').value='wrong';
+await el('access-form').onsubmit({preventDefault(){}});
+assert.match(el('access-message').textContent,/did not match/);
+assert.equal(el('start').disabled,true);
+el('access-code').value='fixture-code';
+await el('access-form').onsubmit({preventDefault(){}});
+assert.equal(el('access-code').value,'');
+assert.equal(el('access-panel').hidden,true);
+assert.equal(el('start').disabled,false);
+assert.equal(w.document.body.dataset.locked,'false');
 dom.window.close();
-console.log('UI workflow checks passed: stages, locations, calibration, corrections, evidence, media cleanup, summary, comparison, safe text and permission recovery. No camera, API or network used.');
+console.log('UI workflow checks passed: stages, locations, calibration, corrections, evidence, media cleanup, summary, comparison, safe text, permission recovery and private unlocking. No camera, API or network used.');

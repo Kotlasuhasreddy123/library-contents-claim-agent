@@ -86,5 +86,12 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(scene.detections),1)
         self.assertTrue(scene.capture_issues)
 
+    def test_empty_first_frame_does_not_block_later_books(self):
+        server.merge_scene(self.s,self.ref,Scene(),'unit1-row1')
+        other='frames/f000002.jpg';cv2.imwrite(str(self.s.path/other),np.zeros((600,800,3),dtype=np.uint8))
+        server.merge_scene(self.s,other,self.scene(),'unit1-row1')
+        self.assertEqual(len(self.s.packet['books']),1)
+        self.assertEqual(self.s.anchors['unit1-row1'],other)
+
 
 if __name__=='__main__':unittest.main()

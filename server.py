@@ -283,7 +283,9 @@ def verified_text(value,visible):
 
 def merge_scene(s,ref,scene,zone):
     current=s.image(ref)
-    if zone not in s.anchors: s.anchors[zone]=ref
+    if zone not in s.anchors or not any(v.get('zone')==zone for v in s.packet['books']+s.packet['items']):
+        # An empty/blurred first view must not anchor and block every later view.
+        s.anchors[zone]=ref
     anchor=s.anchors[zone]
     T=np.eye(3) if ref==anchor else register(current,s.image(anchor))
     if T is None:

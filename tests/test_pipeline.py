@@ -25,7 +25,7 @@ class PipelineTests(unittest.TestCase):
         assert Path(self.tmp.name).resolve().is_relative_to(self.test_root)
         self.tmp.cleanup()
     def scene(self,title='Known Book',visible='Known Book A Writer'):
-        return Scene(detections=[Detection(kind='book',polygon=[[10,10],[30,10],[30,210],[10,210]],title=title,author='A Writer',text_visible=visible,confidence=.96)])
+        return Scene(detections=[Detection(kind='book',polygon=[[10,10],[30,10],[30,210],[10,210]],title=title,author='A Writer',text_visible=visible,confidence=.96,evidence_verified=True)])
     def test_identity_requires_visible_text(self):
         server.merge_scene(self.s,self.ref,self.scene('Invented Title','Unreadable'), 'unit1-row1')
         self.assertEqual(self.s.packet['books'][0]['title'],'')
@@ -61,6 +61,30 @@ class PipelineTests(unittest.TestCase):
         server.correct(self.s,dict(ref_id='b0001',action='title',value='Known Book'))
         self.assertEqual(self.s.packet['books'][0]['title'],'')
         self.assertEqual(self.s.packet['books'][0]['claimant_title'],'Known Book')
+
+    def test_model_self_transcription_cannot_confirm_title(self):
+        scene=self.scene();scene.detections[0].evidence_verified=False
+        server.merge_scene(self.s,self.ref,scene,'unit1-row1')
+        self.assertEqual(self.s.packet['books'][0]['title'],'')
+
+    def test_shifted_detector_box_does_not_add_phantom_book(self):
+        server.merge_scene(self.s,self.ref,self.scene(),'unit1-row1')
+        moved=self.scene();moved.detections[0].polygon=[[22,10],[42,10],[42,210],[22,210]]
+        server.merge_scene(self.s,self.ref,moved,'unit1-row1')
+        self.assertEqual(len(self.s.packet['books']),1)
+
+    def test_repeated_nonoverlapping_proposals_do_not_accumulate_in_same_view(self):
+        server.merge_scene(self.s,self.ref,self.scene(),'unit1-row1')
+        for x in range(60,700,30):
+            scene=self.scene();scene.detections[0].polygon=[[x,10],[x+20,10],[x+20,210],[x,210]]
+            server.merge_scene(self.s,self.ref,scene,'unit1-row1')
+        self.assertEqual(len(self.s.packet['books']),1)
+
+    def test_one_bad_polygon_does_not_drop_valid_books(self):
+        scene=Scene(detections=[Detection(kind='book',polygon=[[10,10],[20,10],[20,30],[10,30]]),Detection(kind='book',polygon=[[1001,0],[1010,0],[1010,20],[1001,20]])])
+        scene=server.normalized_scene(scene,800,600)
+        self.assertEqual(len(scene.detections),1)
+        self.assertTrue(scene.capture_issues)
 
 
 if __name__=='__main__':unittest.main()

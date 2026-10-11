@@ -1,6 +1,8 @@
-# Library contents claim agent
+# ShelfLedger - Library contents claim agent
 
 This prototype inventories a library during a continuous browser camera sweep, keeps the live voice agent separate from frame analysis, and builds a JSON packet and an HTML report from saved evidence. Recognition proposes observations. Code handles tracking, metric geometry, sourced offers, exclusions, review flags and arithmetic.
+
+**Real-room failure update:** The first iPhone screenshots show wrong titles, an inflated count and a frame-processing error. This run did not pass. New safeguards add separate crop transcription before accepting a title, reject malformed geometry per detection and bound repeat additions in already-covered row space. These safeguards need a fresh full-room evaluation; they do not establish accuracy. The screenshot crops are development fixtures, not test results.
 
 **Current status:** local startup, browser setup and offline regression tests have been verified. The [free hosted app](https://library-contents-claim-agent.onrender.com) passed HTTPS, private access, hosted live audio, synthetic vision and evidence download checks on October 11, 2026. A real camera sweep, physical iPhone camera and audio, local price coverage, room measurements and all assignment accuracy bars still need to be measured. This repository is not a completed submission until those results and the unedited demonstration are added.
 
@@ -119,3 +121,9 @@ The six submission deliverables are: private GitHub repository shared with the h
 Run the demonstration in one take with agent audio audible and the live inventory visible. Budget roughly two minutes for the sweep and up to four minutes for completion, since the six-minute video limit is stricter than combining a three-minute sweep with a five-minute packet allowance. Do not stitch footage. Save the packet produced by that exact video.
 
 Two more weeks would target a reliable multi-view reconstruction for room boundaries, validated spine segmentation and OCR on held-out shelves, additional permitted retailer adapters with condition/edition matching, and camera support across devices. Prioritize fixes based on observed errors, not speculative feature work.
+
+## Recognition safeguard update
+
+A detected title is accepted only when a second request, given numbered rotated spine crops without candidate titles, transcribes the same complete title at sufficient confidence. Both requests use the same pretrained model, so their errors may correlate. Unknowns remain blank and are excluded from priced book totals. Crop verification counts toward MAX_VISION_CALLS; up to twenty candidates are checked per view. Keep rows steady and use closer overlapping views for crowded rows.
+
+Malformed detection polygons are discarded individually. Existing row space cannot accumulate more books than supported by a single analyzed view; uncertain repeat boxes are retained in raw observations and flagged instead of increasing the count. This may miss books after a poor initial row view. It is a conservative safeguard, not a solved tracking algorithm.

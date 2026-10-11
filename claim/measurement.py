@@ -42,7 +42,8 @@ def register(current,anchor):
     H,mask=cv2.findHomography(a,b,cv2.RANSAC,3)
     if H is None or mask.sum()<15 or mask.mean()<0.55: return None
     h,w=current.shape[:2]
-    corners=project([[0,0],[w,0],[w,h],[0,h]],H)
+    try: corners=project([[0,0],[w,0],[w,h],[0,h]],H)
+    except ValueError: return None
     if not cv2.isContourConvex(corners.astype(np.float32).reshape(-1,1,2)): return None
     ratio=polygon_area(corners)/(h*w)
     return H if 0.15<ratio<8 else None

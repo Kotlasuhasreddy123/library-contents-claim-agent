@@ -27,6 +27,7 @@ class Detection(BaseModel):
     orientation: str = 'upright'
     confidence: float = Field(default=0, ge=0, le=1)
     rare_reason: str = ''
+    evidence_verified: bool = False  # Set by code only after a separate crop read.
 
 
 class Scene(BaseModel):
@@ -103,6 +104,7 @@ def recompute(packet):
             if not valid_price(b['replacement_cost'],currency): review(b['id'],'No verified local replacement price')
             if not valid_price(b['used_value'],currency): review(b['id'],'No verified local used price')
         if b.get('tracking_review'): review(b['id'],b['tracking_review'])
+        if b.get('measurement_review'): review(b['id'],b['measurement_review'])
     for i in items:
         if i not in eligible_items: review(i['id'],'Appraisal, exclusion, or verified price unavailable')
         if i['confidence']<0.9: review(i['id'],'Item identity requires review')

@@ -30,6 +30,7 @@ from google.genai import types
 from claim.domain import blank_packet, Detection, empty_price, now, public_packet, recompute
 from claim.measurement import calibration, register, project, spine_dimensions, floor_metrics, polygon_area, iou
 from claim.vision import inspect_frame
+from claim.evidence import sanitize_scene
 from claim.image_quality import assess_frame
 from claim.access import COOKIE, MAX_AGE, hosted, public_origin, valid_request, access_ready, authorized, issue_cookie
 from claim.pricing import price_line, apply_prices, DEFAULT_CURRENCIES
@@ -41,7 +42,7 @@ load_dotenv(ROOT/'.env')
 DATA=Path(os.getenv('DATA_DIR','data'))
 if not DATA.is_absolute(): DATA=ROOT/DATA
 DATA.mkdir(parents=True,exist_ok=True)
-app=FastAPI(title='Library contents claim agent')
+app=FastAPI(title='ShelfLedger - Library contents inventory')
 
 
 @app.middleware('http')
@@ -108,6 +109,7 @@ class Session:
         self.started=time.monotonic(); self.ended=None
         self.zone='unit1-row1'; self.plane='shelf'; self.last=None
         self.anchors={}; self.calibrations={}; self.scenes={}; self.tasks=set()
+        self.row_book_limits={}
         self.price_tasks={}; self.price_sem=asyncio.Semaphore(3)
         self.vision_lock=asyncio.Lock(); self.send_lock=asyncio.Lock()
         self.last_vision=0; self.frame_count=0; self.connected=False; self.cancelled=False
@@ -205,6 +207,12 @@ async def calibrate(sid,body:CalibrationRequest):
 
 
 def measure_line(s,line):
+    try: _measure_line(s,line)
+    except (ValueError,cv2.error):
+        line['measurement_review']='Unstable scale projection; dimensions remain unknown'
+
+
+def _measure_line(s,line):
     isbook='title' in line
     H=s.metric(line['frame_ref'],'shelf' if isbook else 'item',line.get('zone','') if isbook else line['id'])
     if H is None: return
@@ -259,9 +267,9 @@ def measure_room(s,ref,scene,zone):
 
 
 def normalized_scene(scene,width,height):
+    scene=sanitize_scene(scene)
     def px(p): return [[float(x)*width/1000,float(y)*height/1000] for x,y in p]
     for d in scene.detections:
-        if any(not (0<=x<=1000 and 0<=y<=1000) for x,y in d.polygon): raise ValueError('Detection outside frame')
         d.polygon=px(d.polygon)
     for field in ('floor_polygon','wall_vertical','shelving_polygon'):
         setattr(scene,field,px(getattr(scene,field)))
@@ -281,18 +289,30 @@ def merge_scene(s,ref,scene,zone):
     if T is None:
         s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Could not align '+zone+' with its first frame; new detections held for review to avoid duplicate counts'))
         return
+    # Counts in already-covered anchor space must be supported by a single view,
+    # rather than the sum of slightly shifted detector boxes across frames.
+    book_count=sum(d.kind=='book' for d in scene.detections)
+    s.row_book_limits[zone]=max(s.row_book_limits.get(zone,0),book_count)
+    anchor_height,anchor_width=s.image(anchor).shape[:2]
+    matched_ids=set()
     for d in scene.detections:
         if d.kind not in ('book','item'): continue
-        poly=project(d.polygon,T).tolist()
+        try: poly=project(d.polygon,T).tolist()
+        except (ValueError,cv2.error):
+            s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Unstable object projection; detection retained only in raw observations'))
+            continue
         group=s.packet['books'] if d.kind=='book' else s.packet['items']
         candidates=[line for line in group if line.get('zone')==zone and iou(poly,line['anchor_polygon'])>0.5]
-        title=verified_text(d.title,d.text_visible)
-        author=verified_text(d.author,d.text_visible)
+        title=verified_text(d.title,d.text_visible) if d.evidence_verified else ''
+        author=verified_text(d.author,d.text_visible) if d.evidence_verified else ''
         if candidates:
             line=max(candidates,key=lambda v:iou(poly,v['anchor_polygon']))
+            if line['id'] in matched_ids: continue
+            matched_ids.add(line['id'])
             line.setdefault('observations',[]).append(dict(frame_ref=ref,text=d.text_visible,confidence=d.confidence))
             if d.kind=='book' and title and line['title'] and title.lower()!=line['title'].lower():
                 line['tracking_review']='Conflicting titles across matched frames'; line['status']='unidentified'; line['title']=''; line['id_confidence']=0
+                line['replacement_cost']=empty_price(); line['used_value']=empty_price(True)
             elif d.kind=='book' and title and d.confidence>line['id_confidence'] and not line.get('tracking_review'):
                 line.update(title=title,author=author,id_confidence=d.confidence,frame_ref=ref,polygon_px=d.polygon)
                 line['status']='identified' if d.confidence>=0.9 else 'unidentified'
@@ -301,17 +321,26 @@ def merge_scene(s,ref,scene,zone):
                 line['status']='needs_appraisal'; line['rare_reason']=d.rare_reason
             measure_line(s,line)
             continue
+        existing=[line for line in group if line.get('zone')==zone]
+        center=np.asarray(poly).mean(axis=0)
+        in_anchor=0<=center[0]<=anchor_width and 0<=center[1]<=anchor_height
+        ambiguous=any(iou(poly,line['anchor_polygon'])>.12 for line in existing)
+        at_limit=d.kind=='book' and in_anchor and len(existing)>=s.row_book_limits[zone]
+        if ambiguous or at_limit:
+            issue=dict(frame_ref=ref,reason='Ambiguous repeat in '+zone+' held for review instead of adding another item')
+            if not any(x.get('reason')==issue['reason'] for x in s.packet['capture_issues']): s.packet['capture_issues'].append(issue)
+            continue
         common=dict(id=('b' if d.kind=='book' else 'i')+str(len(group)+1).zfill(4),zone=zone,
                     frame_ref=ref,polygon_px=d.polygon,anchor_polygon=poly,observations=[],excluded=False)
         if d.kind=='book':
             identified=bool(title) and d.confidence>=0.9
             line=dict(common,shelf=zone,position=len([b for b in group if b['shelf']==zone])+1,
                 status='needs_appraisal' if d.rare_reason else 'identified' if identified else 'unidentified',
-                title=title if identified else '',author=author,publisher=verified_text(d.publisher,d.text_visible),
-                edition=verified_text(d.edition,d.text_visible),isbn=verified_text(d.isbn,d.text_visible),
+                title=title if identified else '',author=author,publisher=verified_text(d.publisher,d.text_visible) if d.evidence_verified else '',
+                edition=verified_text(d.edition,d.text_visible) if d.evidence_verified else '',isbn=verified_text(d.isbn,d.text_visible) if d.evidence_verified else '',
                 spine_height_cm=None,spine_thickness_cm=None,id_confidence=d.confidence if identified else 0,
                 replacement_cost=empty_price(),used_value=empty_price(True),text_visible=d.text_visible,
-                orientation=d.orientation,rare_reason=d.rare_reason)
+                orientation=d.orientation,rare_reason=d.rare_reason,evidence_verified=d.evidence_verified)
         else:
             art=d.category.lower() in ('art','portrait','framed art','painting','photograph') or any(x in d.description.lower() for x in ('portrait','painting','framed art'))
             line=dict(common,category=d.category,description=d.description,material=d.material,
@@ -330,7 +359,8 @@ async def analyze(s,ref,zone,send):
         if s.packet['telemetry']['vision_calls']>=maxcalls: return
         start=time.monotonic(); s.packet['telemetry']['vision_calls']+=1
         try:
-            scene=await asyncio.wait_for(inspect_frame(s.client,(s.path/ref).read_bytes(),s.packet['telemetry']),30)
+            scene=await asyncio.wait_for(inspect_frame(s.client,(s.path/ref).read_bytes(),s.packet['telemetry']),40)
+            (s.path/(Path(ref).stem+'.raw_observations.json')).write_text(scene.model_dump_json(indent=2),encoding='utf-8')
             height,width=s.image(ref).shape[:2]
             scene=normalized_scene(scene,width,height)
             s.scenes[ref]=scene
@@ -345,8 +375,9 @@ async def analyze(s,ref,zone,send):
             await send(dict(type='guidance',text='; '.join(scene.capture_issues) if scene.capture_issues else 'Frame processed for '+zone))
         except Exception as e:
             status=type(e).__name__
-            s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Vision stage failed: '+status))
-            await send(dict(type='guidance',text='Frame processing failed. Keep this shelf in view; '+status))
+            detail=str(e)[:180] if isinstance(e,ValueError) else status
+            s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Vision stage failed: '+detail))
+            await send(dict(type='guidance',text='This view could not be processed. Hold the same row steady and tap Inspect again. Saved evidence is retained.'))
         s.packet['stage_log'].append(dict(stage='vision',frame_ref=ref,seconds=round(time.monotonic()-start,3),status=status))
         s.save(); await send(dict(type='state',packet=public_packet(s.packet),latest_frame=s.last,zone=s.zone))
 
@@ -552,6 +583,7 @@ async def live_socket(ws:WebSocket,sid):
                     if s.last and s.ended is None and not s.vision_lock.locked():
                         s.last_vision=time.monotonic(); await analyze(s,s.last,s.zone,send)
                     result=dict(book_count=len(s.packet['books']),items=len(s.packet['items']),
+                                confirmed_books=[dict(id=b['id'],title=b['title']) for b in s.packet['books'] if b['status']=='identified'],
                                 review_queue=public_packet(s.packet)['review_queue'][-8:])
                 elif fc.name=='correct_inventory': result=correct(s,args)
                 else: result=dict(ok=False,reason='Unknown tool')

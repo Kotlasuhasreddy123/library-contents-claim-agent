@@ -140,7 +140,13 @@ function render(packet) {
   if (!packet) return;
   lastPacket = packet;
   const t = packet.totals, lines = [...packet.books, ...packet.items];
-  const stats = [[t.book_count || 0,'Books'],[packet.items.length,'Other items'],[packet.review_queue.length,'Need review']];
+  const reviewGroups = new Map();
+  for (const q of packet.review_queue) {
+    const ref = q.ref_id.startsWith('frames/') ? 'Capture quality' : q.ref_id;
+    if (!reviewGroups.has(ref)) reviewGroups.set(ref,new Set());
+    reviewGroups.get(ref).add(q.reason);
+  }
+  const stats = [[t.book_count || 0,'Books'],[packet.items.length,'Other items'],[reviewGroups.size,'Need review']];
   $('stats').replaceChildren(...stats.map(([count, label]) => {
     const div = document.createElement('div'), number = document.createElement('strong'), name = document.createElement('span');
     number.textContent = count; name.textContent = label; div.append(number, name); return div;
@@ -164,8 +170,8 @@ function render(packet) {
     a.setAttribute('aria-label', a.title); a.href = `/api/sweeps/${sid}/files/${line.frame_ref}`; a.target = '_blank'; a.rel = 'noopener';
     evidence.append(a); tr.append(evidence); $('inventory').append(tr);
   }
-  $('review-count').textContent = packet.review_queue.length;
-  $('reviews').replaceChildren(...packet.review_queue.map(q => { const li = document.createElement('li'); li.textContent = q.ref_id + ': ' + q.reason; return li; }));
+  $('review-count').textContent = reviewGroups.size;
+  $('reviews').replaceChildren(...[...reviewGroups].map(([ref,reasons]) => { const li = document.createElement('li'); li.textContent = ref + ': ' + [...reasons].join('; '); return li; }));
   if (!packet.review_queue.length) { const li = document.createElement('li'); li.textContent = 'No unresolved entries have been logged yet.'; $('reviews').append(li); }
   const r = packet.room;
   $('room').replaceChildren(roomValue('Floor area', r.floor_area_m2, 'm²', r.floor_area_sqft == null ? '' : `${Number(r.floor_area_sqft).toFixed(2)} ft²`),roomValue('Gross wall area', r.wall_area_m2, 'm²', r.wall_area_sqft == null ? '' : `${Number(r.wall_area_sqft).toFixed(2)} ft²`),roomValue('Shelving coverage', r.shelved_wall_area_m2, 'm²'),roomValue('Occupied shelf run', t.shelf_run_m, 'm'));
@@ -174,7 +180,7 @@ function render(packet) {
     const enteringReview = phase !== 'review';
     setPhase('review'); stopCapture(); showDownloads();
     $('results-title').textContent = 'Review your claim packet';
-    $('results-note').textContent = `${packet.review_queue.length} ${packet.review_queue.length === 1 ? 'entry needs' : 'entries need'} review. Check missing values and source evidence before using the totals.`;
+    $('results-note').textContent = `${reviewGroups.size} ${reviewGroups.size === 1 ? 'entry needs' : 'entries need'} review. Check missing values and source evidence before using the totals.`;
     $('camera-placeholder-title').textContent = 'Your scan is saved';
     $('camera-placeholder-detail').textContent = 'Open the saved frame beside any inventory item to check its evidence.';
     if (enteringReview) $('review-details').open = packet.review_queue.length > 0;

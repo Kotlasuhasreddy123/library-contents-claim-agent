@@ -1,5 +1,13 @@
 # Record the demonstration and test on iPhone
 
+## Your live website
+
+Open [Library Claim](https://library-contents-claim-agent.onrender.com) on your laptop or in Safari on your iPhone. The source is in your [private GitHub repository](https://github.com/Kotlasuhasreddy123/library-contents-claim-agent).
+
+To get your app access code, open [this service's Render Environment page](https://dashboard.render.com/web/srv-db5sgo0473hc73c8s5l0/env). Find **APP_ACCESS_CODE**, click **Copy value**, and paste it into the website's **Access code** field. Do not copy GOOGLE_API_KEY into the app. Keep both codes out of screen recordings.
+
+Deployment checks passed on October 11, 2026: HTTPS landing page, blocked anonymous API access, private unlocking, configured Gemini key, live provider connection with audio returned, synthetic frame saving and vision analysis, and evidence ZIP download. This establishes operation only; physical iPhone capture, real-room accuracy and price coverage remain unverified.
+
 ## Record from your Windows laptop
 
 1. Open the app in Chrome or Edge. The app uses your laptop webcam and microphone; point the webcam toward the shelves as you move. Do not open a separate Camera app at the same time.

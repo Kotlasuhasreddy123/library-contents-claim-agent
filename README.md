@@ -2,7 +2,7 @@
 
 This prototype inventories a library during a continuous browser camera sweep, keeps the live voice agent separate from frame analysis, and builds a JSON packet and an HTML report from saved evidence. Recognition proposes observations. Code handles tracking, metric geometry, sourced offers, exclusions, review flags and arithmetic.
 
-**Current status:** local startup, browser setup and offline regression tests have been verified. Google model access, a vision request and a live connection have also passed. A real camera sweep, local price coverage, room measurements and all assignment accuracy bars still need to be measured. This repository is not a completed submission until those results and the unedited demonstration are added.
+**Current status:** local startup, browser setup and offline regression tests have been verified. The [free hosted app](https://library-contents-claim-agent.onrender.com) passed HTTPS, private access, hosted live audio, synthetic vision and evidence download checks on October 11, 2026. A real camera sweep, physical iPhone camera and audio, local price coverage, room measurements and all assignment accuracy bars still need to be measured. This repository is not a completed submission until those results and the unedited demonstration are added.
 
 ## Setup in under 15 minutes
 

@@ -1,0 +1,17 @@
+{
+  "book_count": null,
+  "shelving_units": null,
+  "enclosed_room": null,
+  "permission_obtained": null,
+  "titles": [],
+  "spines": [],
+  "prices": [],
+  "items": [],
+  "room": {"length_m": null, "width_m": null, "height_m": null, "floor_area_m2": null, "wall_area_m2": null},
+  "record_formats": {
+    "titles": {"shelf": "", "position": null, "title": "", "human_legible": true, "system_id": "", "accepted_titles": []},
+    "spines": {"system_id": "", "spine_height_cm": null, "spine_thickness_cm": null},
+    "prices": {"system_id": "", "kind": "replacement_cost", "amount": null, "currency": "USD", "source_url": "", "retrieved_at": "", "condition_assumed": "", "same_source_type": null},
+    "items": {"description": "", "category": "", "system_id": ""}
+  }
+}

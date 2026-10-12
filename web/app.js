@@ -313,6 +313,11 @@ async function start() {
       else if (m.type === 'interrupted') stopPlayback();
       else if (m.type === 'transcript') transcript(m.speaker, m.text);
       else if (m.type === 'guidance') $('guidance').textContent = m.text;
+      else if (m.type === 'finish_confirmation') {
+        $('guidance').textContent = m.text;
+        transcript('App',m.text);
+        status('Still scanning. Confirm only if you want to finish the entire sweep.');
+      }
       else if (m.type === 'action_result') {
         const text = m.saved ? m.message : m.reason || 'That action could not be saved.';
         $('save-receipt').textContent = text; $('save-receipt').hidden = false;

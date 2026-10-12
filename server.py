@@ -187,7 +187,7 @@ def health(request:Request):
     return dict(ok=True,has_api_key=bool(os.getenv('GOOGLE_API_KEY')),
         access_required=False,hosted=hosted(),ephemeral_storage=os.getenv('CAPTURE_STORAGE_EPHEMERAL')=='1',
         live_model=os.getenv('LIVE_MODEL','gemini-3.8-live'),vision_model=os.getenv('VISION_MODEL','gemini-3.5-flash-lite'),
-        app_version='2026-10-12-title-tracking-fix')
+        app_version='2026-10-12-confirmed-finish')
 
 
 @app.get('/docs/{name}')
@@ -579,11 +579,12 @@ TOOL_DECLARATIONS=[
     types.FunctionDeclaration(name='set_zone',description='Set a stable shelving unit and row label before analyzing a NEW row. Reuse labels when recapturing the same row. Room-wide views use room. Confirm which shelf is being shown.',
         parameters={'type':'OBJECT','properties':{'zone':{'type':'STRING'}},'required':['zone']}),
     types.FunctionDeclaration(name='analyze_view',description='Analyze the latest saved camera frame when the view is clear and a full row is visible. Continue speaking while processing. No prices are supplied by this tool.',parameters={'type':'OBJECT','properties':{}}),
+    types.FunctionDeclaration(name='scan_status',description='Read saved evidence to answer whether the latest frame was analyzed, why books may have been missed, and the current inventory counts. Use for status or why questions. This does not end the sweep.',parameters={'type':'OBJECT','properties':{}}),
     types.FunctionDeclaration(name='register_book',description='Actually save a title explicitly supplied by the user, even if vision failed. current selects the only book in the row; ambiguous rows require its ID. Wait for saved=true before acknowledging. Claimant titles remain unverified.',
         parameters={'type':'OBJECT','properties':{'title':{'type':'STRING'},'author':{'type':'STRING'},'ref_id':{'type':'STRING'}},'required':['title']}),
     types.FunctionDeclaration(name='record_visual_book',description='Save a book visible in the camera, including a front cover. Supply exact visible title and a tight box; server OCR confirms its saved pixels. Use frame_ref from APP OCR context.',
         parameters={'type':'OBJECT','properties':{'title':{'type':'STRING'},'author':{'type':'STRING'},'frame_ref':{'type':'STRING'},'box_2d':{'type':'ARRAY','items':{'type':'NUMBER'}},'surface':{'type':'STRING','enum':['spine','cover','unknown']}},'required':['title','box_2d','surface']}),
-    types.FunctionDeclaration(name='scan_control',description='Carry out requests to skip explanations, scan briefly, enable guidance, or finish the sweep. finish actually starts packet processing.',
+    types.FunctionDeclaration(name='scan_control',description='Skip explanations, enable guidance, or request to finish the entire sweep. finish asks for explicit confirmation and never stops capture by itself. Do not call for a frame-completion question.',
         parameters={'type':'OBJECT','properties':{'action':{'type':'STRING','enum':['brief','scan','guide','finish']}},'required':['action']}),
     types.FunctionDeclaration(name='correct_inventory',description='Apply an explicit claimant correction by inventory ID or stable zone. First editions or signed copies require needs_appraisal. is_print only on an explicit user statement.',
         parameters={'type':'OBJECT','properties':{'ref_id':{'type':'STRING'},'action':{'type':'STRING','enum':['exclude','exclude_zone','needs_appraisal','is_print','title']},'value':{'type':'STRING'}},'required':['ref_id','action']}),

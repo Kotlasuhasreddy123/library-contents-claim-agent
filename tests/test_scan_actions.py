@@ -81,15 +81,37 @@ class ScanActionTests(unittest.TestCase):
         other=server.merge_scene(self.s,self.ref,second,self.s.zone,complete_row=False)
         self.assertEqual(first,{'b0001'});self.assertEqual(other,{'b0002'})
         self.assertEqual(len(self.s.packet['books']),2)
-    def test_finish_action_preserves_title_and_does_not_wait_on_itself(self):
+    def test_finish_requires_confirmation_and_preserves_title(self):
         async def run():
             register_book(self.s,dict(title='A Test Book'))
-            await apply_tool(self.s,'scan_control',dict(action='finish'),AsyncMock())
+            send=AsyncMock()
+            result=await apply_tool(self.s,'scan_control',dict(action='finish'),send)
+            self.assertTrue(result['confirmation_required'])
+            self.assertIsNone(self.s.finish_task)
+            self.assertIsNone(self.s.ended)
+            self.assertTrue(any(c.args[0]['type']=='finish_confirmation' for c in send.call_args_list))
+            await claimant_command(self.s,'Did you complete this frame?',send)
+            self.assertIsNone(self.s.finish_task)
+            await claimant_command(self.s,'Yes, finish the scan.',send)
             await asyncio.wait_for(self.s.finish_task,2)
         asyncio.run(run())
         saved=json.loads((self.s.path/'claim_packet.json').read_text())
         self.assertEqual(saved['status'],'ready_for_review')
         self.assertEqual(saved['books'][0]['title'],'A Test Book')
+    def test_cancel_finish_keeps_scan_running(self):
+        async def run():
+            send=AsyncMock()
+            await apply_tool(self.s,'scan_control',dict(action='finish'),send)
+            await claimant_command(self.s,'keep scanning',send)
+            self.assertFalse(self.s.packet['interaction']['finish_confirmation_pending'])
+            self.assertIsNone(self.s.finish_task)
+            await claimant_command(self.s,'yes, finish the scan',send)
+            self.assertIsNone(self.s.finish_task)
+        asyncio.run(run())
+    def test_scan_status_reports_saved_but_unanalyzed_frame(self):
+        result=asyncio.run(apply_tool(self.s,'scan_status',{},AsyncMock()))
+        self.assertIn('has not been analyzed',result['frame_state'])
+        self.assertFalse(result['sweep_ended'])
     def test_claimant_title_does_not_remove_appraisal_flag(self):
         server.merge_scene(self.s,self.ref,self.proposal(),self.s.zone)
         b=self.s.packet['books'][0];b.update(status='needs_appraisal',rare_reason='Reported signed copy')

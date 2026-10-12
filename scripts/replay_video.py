@@ -31,7 +31,7 @@ async def replay(args):
     with args.video.open('rb') as stream:
         for block in iter(lambda:stream.read(8*1024*1024),b''): digest.update(block)
     telemetry={'vision_calls':0,'model_usage':[]}
-    model=os.getenv('VISION_MODEL','gemini-3.1-flash-lite')
+    model=os.getenv('VISION_MODEL','gemini-3.5-flash-lite')
     rows=[]
     client=genai.Client(api_key=os.environ['GOOGLE_API_KEY'],http_options=types.HttpOptions(
         timeout=30000,retry_options=types.HttpRetryOptions(attempts=1)))

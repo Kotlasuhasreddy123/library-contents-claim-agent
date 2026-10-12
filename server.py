@@ -171,8 +171,8 @@ def health(request:Request):
         return dict(ok=True,has_api_key=False,access_required=True,hosted=hosted())
     return dict(ok=True,has_api_key=bool(os.getenv('GOOGLE_API_KEY')),
         access_required=False,hosted=hosted(),ephemeral_storage=os.getenv('CAPTURE_STORAGE_EPHEMERAL')=='1',
-        live_model=os.getenv('LIVE_MODEL','gemini-3.8-live'),vision_model=os.getenv('VISION_MODEL','gemini-3.1-flash-lite'),
-        app_version='2026-10-12-title-ocr-warmup')
+        live_model=os.getenv('LIVE_MODEL','gemini-3.8-live'),vision_model=os.getenv('VISION_MODEL','gemini-3.5-flash-lite'),
+        app_version='2026-10-12-stock-video-35')
 
 
 @app.get('/docs/{name}')

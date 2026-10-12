@@ -99,7 +99,10 @@ def recompute(packet):
         if i['status'] in ('priced','range') and not i.get('excluded') and valid_price(lo,currency) and valid_price(hi,currency) and p['low']<=p['high']:
             eligible_items.append(i)
     for b in books:
-        if b.get('excluded'): review(b['id'],b.get('exclusion_reason') or 'Excluded by claimant; retained in audit log'); continue
+        if b.get('excluded'):
+            if not b.get('superseded_by_frame'):
+                review(b['id'],b.get('exclusion_reason') or 'Excluded by claimant; retained in audit log')
+            continue
         if b['status']!='identified': review(b['id'], b.get('rare_reason') or ('Title supplied by claimant; camera verification pending' if b['status']=='claimant_supplied' else 'Book identity unresolved'))
         if b['id_confidence']<0.9: review(b['id'],'Identification confidence below 0.90; model confidence is not calibrated')
         for name in ['spine_height_cm','spine_thickness_cm']:

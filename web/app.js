@@ -140,7 +140,7 @@ function roomValue(label, value, unit, secondary = '') {
 function render(packet) {
   if (!packet) return;
   lastPacket = packet;
-  const t = packet.totals, lines = [...packet.books, ...packet.items];
+  const t = packet.totals, lines = [...packet.books.filter(book => !book.superseded_by_frame), ...packet.items];
   const reviewGroups = new Map();
   for (const q of packet.review_queue) {
     const ref = q.ref_id.startsWith('frames/') ? 'Capture quality' : q.ref_id;

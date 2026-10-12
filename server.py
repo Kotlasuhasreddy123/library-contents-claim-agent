@@ -29,13 +29,15 @@ from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
 
-from claim.domain import blank_packet, Detection, empty_price, now, public_packet, recompute
+from claim.domain import blank_packet, Detection, Scene, empty_price, now, public_packet, recompute
 from claim.measurement import calibration, register, project, spine_dimensions, floor_metrics, polygon_area, iou
 from claim.vision import inspect_frame
 from claim.local_ocr import read_text, supports_title, readable_text, warm_up
 from claim.corrections import register_book, inventory_result
 from claim.scan_actions import apply_tool, claimant_command, LIVE_INSTRUCTION
 from claim.evidence import sanitize_scene
+from claim.evidence import text_key
+from claim.tracking import register_by_spine_titles
 from claim.image_quality import assess_frame
 from claim.access import COOKIE, MAX_AGE, hosted, public_origin, valid_request, access_ready, authorized, issue_cookie
 from claim.pricing import price_line, apply_prices, DEFAULT_CURRENCIES
@@ -124,7 +126,7 @@ class Session:
         self.packet=blank_packet(sid,country,currency,device)
         self.started=time.monotonic(); self.ended=None
         self.zone='unit1-row1'; self.plane='shelf'; self.last=None
-        self.anchors={}; self.calibrations={}; self.scenes={}; self.tasks=set()
+        self.anchors={}; self.view_frames={}; self.calibrations={}; self.scenes={}; self.tasks=set()
         self.row_book_limits={}
         self.price_tasks={}; self.price_sem=asyncio.Semaphore(3)
         self.vision_lock=asyncio.Lock(); self.send_lock=asyncio.Lock()
@@ -185,7 +187,7 @@ def health(request:Request):
     return dict(ok=True,has_api_key=bool(os.getenv('GOOGLE_API_KEY')),
         access_required=False,hosted=hosted(),ephemeral_storage=os.getenv('CAPTURE_STORAGE_EPHEMERAL')=='1',
         live_model=os.getenv('LIVE_MODEL','gemini-3.8-live'),vision_model=os.getenv('VISION_MODEL','gemini-3.5-flash-lite'),
-        app_version='2026-10-12-local-save-fix')
+        app_version='2026-10-12-title-tracking-fix')
 
 
 @app.get('/docs/{name}')
@@ -315,20 +317,70 @@ def verified_text(value,visible):
     return value.strip() if value and normalize(value) in normalize(visible) else ''
 
 
+def equivalent_title(left,right):
+    def key(value):
+        return re.sub(r'^(?:the|a|an)\s+','',text_key(value))
+    return bool(key(left) and key(left)==key(right))
+
+
 def merge_scene(s,ref,scene,zone,complete_row=True):
     current=s.image(ref)
-    if zone not in s.anchors or not any(v.get('zone')==zone and len(v.get('anchor_polygon',[]))==4 for v in s.packet['books']+s.packet['items']):
-        # An empty/blurred first view must not anchor and block every later view.
+    views=s.view_frames.setdefault(zone,[])
+    if not views or not any(v.get('zone')==zone and len(v.get('anchor_polygon',[]))==4 for v in s.packet['books']+s.packet['items']):
+        # An empty/blurred first view must not anchor and block later evidence.
         s.anchors[zone]=ref
-    anchor=s.anchors[zone]
-    T=np.eye(3) if ref==anchor else register(current,s.image(anchor))
-    if T is None:
-        s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Could not align '+zone+' with its first frame; new detections held for review to avoid duplicate counts'))
-        return
+        views.clear()
+        views.append(dict(ref=ref,anchor=ref,transform=np.eye(3)))
+    selected=next((view for view in views if view['ref']==ref),None)
+    new_segment=False
+    if selected is None:
+        for view in reversed(views):
+            previous=s.image(view['ref'])
+            step=register(current,previous)
+            if step is None and view['ref'] in s.scenes:
+                step=register_by_spine_titles(scene,s.scenes[view['ref']],current.shape[1],current.shape[0])
+            if step is not None:
+                selected=dict(ref=ref,anchor=view['anchor'],transform=view['transform']@step)
+                break
+        if selected is None:
+            verified={text_key(d.title) for d in scene.detections if d.kind=='book' and d.evidence_verified and d.title}
+            earlier={text_key(d.title) for view in views for d in s.scenes.get(view['ref'],Scene()).detections if d.kind=='book' and d.title}
+            # A clearly different, title-rich shelf view can be retained without
+            # pretending it was geometrically joined to the preceding section.
+            if '-row' in zone and len(verified)>=3 and not (verified & earlier):
+                selected=dict(ref=ref,anchor=ref,transform=np.eye(3))
+                new_segment=True
+                s.packet['capture_issues'].append(dict(frame_ref=ref,reason='A new shelf section could not be aligned with earlier views; its book count needs visual review'))
+            else:
+                s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Could not align '+zone+' with earlier views; new detections held for review to avoid duplicate counts'))
+                return
+        views.append(selected)
+    anchor=selected['anchor']
+    T=selected['transform']
+    book_count=sum(d.kind=='book' for d in scene.detections)
+    verified_count=sum(d.kind=='book' and d.evidence_verified and bool(d.title) for d in scene.detections)
+    prior=[line for line in s.packet['books'] if line.get('zone')==zone and line.get('anchor_ref',s.anchors.get(zone))==anchor and not line.get('excluded')]
+    if (ref!=anchor and len(prior)>=2 and verified_count>=3 and book_count>=len(prior)*1.5
+            and all(line['status']=='unidentified' and not line.get('claimant_title') for line in prior)):
+        # A sharp overlapping view can replace a poor anchor. Require most old
+        # book centers to lie inside the new view before changing any counts.
+        projected=[project(d.polygon,T) for d in scene.detections if d.kind=='book']
+        xmin=min(p[:,0].min() for p in projected); xmax=max(p[:,0].max() for p in projected)
+        covered=sum(xmin<=np.asarray(line['anchor_polygon'])[:,0].mean()<=xmax for line in prior)
+        if covered/len(prior)>=.8:
+            for line in prior:
+                line['excluded']=True
+                line['exclusion_reason']='Superseded by a clearer overlapping camera view; original observation retained'
+                line['superseded_by_frame']=ref
+            selected.update(anchor=ref,transform=np.eye(3))
+            anchor=ref; T=selected['transform']
+            s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Earlier blurry book proposals were superseded by this clearer overlapping view; review the replacement count'))
+    if ref not in s.scenes or len(scene.detections)>len(s.scenes[ref].detections):
+        s.scenes[ref]=scene
     # Counts in already-covered anchor space must be supported by a single view,
     # rather than the sum of slightly shifted detector boxes across frames.
-    book_count=sum(d.kind=='book' for d in scene.detections)
-    if complete_row: s.row_book_limits[zone]=max(s.row_book_limits.get(zone,0),book_count)
+    limit_key=(zone,anchor)
+    if complete_row: s.row_book_limits[limit_key]=max(s.row_book_limits.get(limit_key,0),book_count)
     anchor_height,anchor_width=s.image(anchor).shape[:2]
     matched_ids=set()
     for d in scene.detections:
@@ -339,19 +391,19 @@ def merge_scene(s,ref,scene,zone,complete_row=True):
             continue
         if d.kind=='item' and d.category=='physical_media' and re.search(r'\b(?:DVD|Blu[ -]?ray|CD|compact disc)\b',d.text_visible,re.I):
             for previous in s.packet['books']:
-                if previous.get('zone')==zone and not previous.get('excluded') and iou(poly,previous['anchor_polygon'])>.5:
+                if previous.get('zone')==zone and previous.get('anchor_ref',s.anchors.get(zone))==anchor and not previous.get('excluded') and iou(poly,previous['anchor_polygon'])>.5:
                     previous['excluded']=True
                     previous['exclusion_reason']='Reclassified as a media case from visible format evidence'
                     s.packet['corrections'].append(dict(action='reclassify_media_case',ref_id=previous['id'],frame_ref=ref,recorded_at=now()))
         group=s.packet['books'] if d.kind=='book' else s.packet['items']
-        candidates=[line for line in group if line.get('zone')==zone and len(line.get('anchor_polygon',[]))==4 and iou(poly,line['anchor_polygon'])>0.5]
+        candidates=[line for line in group if line.get('zone')==zone and line.get('anchor_ref',s.anchors.get(zone))==anchor and not line.get('excluded') and len(line.get('anchor_polygon',[]))==4 and iou(poly,line['anchor_polygon'])>0.5]
         title=verified_text(d.title,d.text_visible) if d.evidence_verified else ''
         author=verified_text(d.author,d.text_visible) if d.evidence_verified else ''
         if d.kind=='book' and not candidates and book_count==1 and title:
             declared=[line for line in group if line.get('zone')==zone and line.get('observed_in_camera') is False
                       and not line.get('excluded') and line.get('claimant_title','').casefold()==title.casefold()]
             if len(declared)==1:
-                line=declared[0];line.update(anchor_polygon=poly,polygon_px=d.polygon,frame_ref=ref,
+                line=declared[0];line.update(anchor_polygon=poly,anchor_ref=anchor,polygon_px=d.polygon,frame_ref=ref,
                     observed_in_camera=True,geometry_method=d.geometry_method,surface=d.surface)
                 candidates=[line]
         if candidates:
@@ -371,6 +423,10 @@ def merge_scene(s,ref,scene,zone,complete_row=True):
                 else:
                     line['visual_title']=title
                     line['tracking_review']='Camera text conflicts with the claimant title; review both against the saved frame'
+            elif d.kind=='book' and title and line['title'] and equivalent_title(title,line['title']):
+                if len(title)>len(line['title']) and d.confidence>=line['id_confidence']:
+                    line.update(title=title,text_visible=d.text_visible,frame_ref=ref,
+                        evidence_verified=True,identity_source=d.identity_source)
             elif d.kind=='book' and title and line['title'] and title.lower()!=line['title'].lower():
                 line['tracking_review']='Conflicting titles across matched frames'; line['status']='unidentified'; line['title']=''; line['id_confidence']=0
                 line['replacement_cost']=empty_price(); line['used_value']=empty_price(True)
@@ -383,18 +439,22 @@ def merge_scene(s,ref,scene,zone,complete_row=True):
                 line['status']='needs_appraisal'; line['rare_reason']=d.rare_reason
             measure_line(s,line)
             continue
-        existing=[line for line in group if line.get('zone')==zone and len(line.get('anchor_polygon',[]))==4]
+        existing=[line for line in group if line.get('zone')==zone and line.get('anchor_ref',s.anchors.get(zone))==anchor and not line.get('excluded') and len(line.get('anchor_polygon',[]))==4]
         center=np.asarray(poly).mean(axis=0)
         in_anchor=0<=center[0]<=anchor_width and 0<=center[1]<=anchor_height
-        ambiguous=any(iou(poly,line['anchor_polygon'])>.12 for line in existing)
-        at_limit=complete_row and d.kind=='book' and in_anchor and zone in s.row_book_limits and len(existing)>=s.row_book_limits[zone]
+        # Within a strong, single-frame proposal, adjacent book boxes often
+        # overlap slightly. The model's own row count bounds additions there.
+        initial_clear_view=ref==anchor and verified_count>=3 and not any(line.get('frame_ref')!=ref for line in existing)
+        ambiguous=not initial_clear_view and any(iou(poly,line['anchor_polygon'])>.12 for line in existing)
+        at_limit=complete_row and d.kind=='book' and in_anchor and limit_key in s.row_book_limits and len(existing)>=s.row_book_limits[limit_key]
         if ambiguous or at_limit:
             issue=dict(frame_ref=ref,reason='Ambiguous repeat in '+zone+' held for review instead of adding another item')
             if not any(x.get('reason')==issue['reason'] for x in s.packet['capture_issues']): s.packet['capture_issues'].append(issue)
             continue
-        common=dict(id=('b' if d.kind=='book' else 'i')+str(len(group)+1).zfill(4),zone=zone,
+        common=dict(id=('b' if d.kind=='book' else 'i')+str(len(group)+1).zfill(4),zone=zone,anchor_ref=anchor,
                     frame_ref=ref,polygon_px=d.polygon,anchor_polygon=poly,observations=[],excluded=False,
                     geometry_method=d.geometry_method)
+        if new_segment: common['tracking_review']='Count from an unaligned shelf section; verify against neighboring views'
         common.update(surface=d.surface,observed_in_camera=True)
         if d.kind=='book':
             identified=bool(title) and d.confidence>=0.9

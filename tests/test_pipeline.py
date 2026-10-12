@@ -56,6 +56,46 @@ class PipelineTests(unittest.TestCase):
         other='frames/f000002.jpg';cv2.imwrite(str(self.s.path/other),np.zeros((600,800,3),dtype=np.uint8))
         server.merge_scene(self.s,other,self.scene(),'unit1-row1')
         self.assertEqual(len(self.s.packet['books']),1);self.assertTrue(self.s.packet['capture_issues'])
+
+    def test_clear_unaligned_section_keeps_titles_with_count_review(self):
+        server.merge_scene(self.s,self.ref,self.scene(),'unit1-row1')
+        other='frames/f000002.jpg';cv2.imwrite(str(self.s.path/other),np.zeros((600,800,3),dtype=np.uint8))
+        detections=[]
+        for index,title in enumerate(('Another Novel','Different Book','Third Volume')):
+            x=100+index*70
+            detections.append(Detection(kind='book',polygon=[[x,20],[x+25,20],[x+25,230],[x,230]],
+                title=title,text_visible=title,confidence=.96,evidence_verified=True))
+        with patch.object(server,'register',return_value=None):
+            server.merge_scene(self.s,other,Scene(detections=detections),'unit1-row1')
+        packet=server.public_packet(self.s.packet)
+        self.assertEqual(packet['totals']['book_count'],4)
+        self.assertEqual(packet['totals']['books_identified'],4)
+        self.assertTrue(any('could not be aligned' in issue['reason'] for issue in packet['capture_issues']))
+
+    def test_clear_overlap_supersedes_blurry_proposals(self):
+        first=[];second=[]
+        for index,title in enumerate(('First Book','Second Book','Third Book')):
+            x=100+index*100
+            detection=Detection(kind='book',polygon=[[x,20],[x+30,20],[x+30,230],[x,230]],
+                title=title,text_visible=title,confidence=.96,evidence_verified=True)
+            second.append(detection)
+            if index<2:first.append(detection.model_copy(update={'evidence_verified':False}))
+        server.merge_scene(self.s,self.ref,Scene(detections=first),'unit1-row1')
+        other='frames/f000002.jpg';cv2.imwrite(str(self.s.path/other),np.zeros((600,800,3),dtype=np.uint8))
+        with patch.object(server,'register',return_value=None):
+            server.merge_scene(self.s,other,Scene(detections=second),'unit1-row1')
+        packet=server.public_packet(self.s.packet)
+        self.assertEqual(packet['totals']['book_count'],3)
+        self.assertEqual(packet['totals']['books_identified'],3)
+        self.assertEqual(sum(book['excluded'] for book in packet['books']),2)
+        self.assertFalse(any(item['ref_id'] in ('b0001','b0002') for item in packet['review_queue']))
+
+    def test_article_variation_is_not_a_title_conflict(self):
+        server.merge_scene(self.s,self.ref,self.scene('Fear Cure','Fear Cure'),'unit1-row1')
+        server.merge_scene(self.s,self.ref,self.scene('The Fear Cure','The Fear Cure'),'unit1-row1')
+        book=self.s.packet['books'][0]
+        self.assertEqual(book['title'],'The Fear Cure')
+        self.assertEqual(book['status'],'identified')
     def test_spoken_title_stays_claimant_statement(self):
         server.merge_scene(self.s,self.ref,self.scene('','unreadable'),'unit1-row1')
         server.correct(self.s,dict(ref_id='b0001',action='title',value='Known Book'))

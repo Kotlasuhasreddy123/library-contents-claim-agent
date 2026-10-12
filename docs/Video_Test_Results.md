@@ -48,6 +48,12 @@ Sixty-four offline regression checks and the simulated browser flow passed. Thes
 
 ## Timing and cost
 
+### Fresh hosted check after deployment
+
+The updated hosted app was tested with the video's first recorded frame. Private access worked, the live model returned voice audio, and the evidence ZIP downloaded successfully. **The vision stage timed out after 31.041 seconds and returned zero book observations and zero accepted titles.** The complete diagnostic took 32.828 seconds. This was one recorded frame, not a live room sweep; its packet is labelled as an interrupted diagnostic.
+
+A subsequent shorter-response-format probe also failed with a 503 service error after approximately 1.11 seconds. That unproven format was not deployed. The hosted recognition path remains unreliable. See Hosted_Video_Check.json and Hosted_Video_Diagnostic.zip for the actual hosted result.
+
 The initial bounding-box pipeline responses that returned data took approximately 31–41 seconds per frame, including the earlier verifier. The revised first-frame verification took 24.34 seconds, measured separately using a retained proposal. Several requests returned 503/504 errors or timed out. Gemini 3.6 hit a free-tier 429 limit during development. Detailed timings, actual returned token usage and failures are retained in the JSON files.
 
 No complete claim packet timing, live voice latency, full-sweep cost or confirmed account charge was measured in this offline test. Those fields remain unknown. Google lists the selected model's input/output as free on the free API tier; this is not a substitute for recording account usage for the final sweep.

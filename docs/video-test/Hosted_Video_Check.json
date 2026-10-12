@@ -1,0 +1,21 @@
+{
+  "scope": "One recorded library frame through the hosted app; not a live room sweep",
+  "vision_model": "gemini-3.1-flash-lite",
+  "private_access_working": true,
+  "live_model_ready": true,
+  "voice_audio_returned": true,
+  "book_observations": 0,
+  "identified_books": 0,
+  "accepted_titles": [],
+  "other_observations": 0,
+  "vision_stages": [
+    {
+      "stage": "vision",
+      "frame_ref": "frames/f000001.jpg",
+      "seconds": 31.041,
+      "status": "ReadTimeout"
+    }
+  ],
+  "elapsed_seconds": 32.828,
+  "download_working": true
+}

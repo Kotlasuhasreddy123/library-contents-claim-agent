@@ -1,23 +1,24 @@
-# ShelfLedger recorded run: 12 October 2026
+# ShelfLedger recorded run — 12 October 2026
 
-This is a development run, not a passing full-room evaluation. Its exact evidence is `sweep-99fcb35c22ec4da8a70ba21ace31b31e.zip`; the separate screen recording is `20261012-2057-47.6368938.mp4` (3 minutes 44 seconds, under the six-minute video cap). The recording includes the live interface and the downloaded packet. An early camera view includes a person; this should be avoided in a new recording under the brief's privacy instruction.
+This is the **5:59.67 uncut screen recording** of sweep `29e8d3afcce54c929a7b8bd1699e0749`. The uploaded viewing copy was re-encoded at lower bitrate solely to fit the upload limit; its 10,790 video frames, 5:59.67 duration and original AAC audio track were preserved. The original file remains unchanged on Suhas's laptop. The [video](https://drive.google.com/file/d/17cXo5DTvlMiBmvYzmnN5Wc89KBZOI_7A/view) and [matching evidence archive](https://drive.google.com/file/d/1ZW5mluQ1X7_ENyBa47_X_k2Mh3oBUrWZ/view) are viewable by link.
 
-| Measure | Saved result | Meaning |
+| Measure | Saved result | Interpretation |
 | --- | ---: | --- |
-| Recorded sweep duration | 142.38 s | Meets the target of under 3 minutes for this partial sweep. |
-| Saved camera frames | 137 | Images and timestamps are in the evidence ZIP. |
-| Active book entries | 42 | System entries, not an independent count of physical books. |
-| Camera-verified titles | 20 | The local OCR accepted these titles from saved pixels. This is not measured title accuracy. |
-| Claimant-supplied titles | 1 | A spoken/manual title, not camera verification. |
-| Unidentified book entries | 21 | Need manual review. |
-| Non-book entries | 0 | Required eight-item coverage was not attempted. |
-| Replacement prices | 3 books, $23.57 total | This is a partial subtotal; 39 entries have no accepted replacement price. |
-| Used prices | 0 books | No used-price accuracy result. |
-| Room, shelf, spine dimensions | unavailable | No scale references or independent tape measurements. |
-| Packet processing after sweep | 4.687 s | Fast packet assembly does not establish complete coverage. |
+| Screen recording | 359.67 s | Under the six-minute cap by 0.33 s. |
+| Camera sweep | 323.14 s | Longer than the brief's three-minute target. |
+| Saved frames | 316 | All are included with the packet and readable report. |
+| System book entries | 74 | **Not** an independently verified physical-book count. |
+| Camera-supported titles | 31 | Titles accepted from image evidence; human correctness has not been measured. |
+| Claimant-supplied titles | 3 | Kept separate from camera-supported titles. |
+| Unidentified book entries | 40 | Left for review rather than assigned guessed titles. |
+| Non-book entries | 0 | The required non-book coverage is missing. |
+| Replacement prices | 3 books; $63.93 subtotal | 71 book entries excluded from replacement-cost totals. |
+| Used prices | 0 | Used-market valuation remains incomplete. |
+| Spine, shelf and room measurements | None | No metric reference or independent tape truth was provided. |
+| Logged packet assembly | 0.109 s | A packet was visible by the end of the recording; this is only the logged assembly stage. |
 
-The first saved frame showed a person and no useful shelf row. Frame `f000014.jpg` contains a blurred, partly cropped row; image analysis returned book proposals but no verified titles. A later, clearer view (`f000026.jpg`) yielded verified titles, while the packet flagged alignment with the earlier view for review. This supports motion blur, small/cropped spine text and tracking uncertainty as causes of the early misses. It does not prove every later title or the count is correct.
+The recorded camera view concentrates on **one shelving unit, rows 1 and 2**. It does not demonstrate two shelving units, eight non-book items, or all walls and floor. The camera also faces Suhas for part of the take, contrary to the brief's request to avoid people in the sweep.
 
-The recording's question “Did you complete this?” caused the live model to end the sweep. The code now requires a separate explicit confirmation before any model-requested finish; it also exposes `scan_status` to answer frame-status and capture-issue questions from saved evidence. Local regression tests cover the question, confirmation and cancellation. This fix has not yet been retested in a new unedited live recording.
+The live transcript records Suhas asking whether the first row was complete without ending capture. Later the agent asked whether he wanted to finish the whole sweep; his “Yes” completed it and the packet appeared. That is a live demonstration of the new finish-confirmation behavior. It is not a validation of title accuracy. Some accepted titles repeat across entries, and no independent title list, true count, 20 measured spines, 15 checked prices, or tape-measured room is available. Thus the assignment's accuracy bars remain **unscored**, not passed.
 
-No independent book list, object list or tape measurements was collected for this run. Therefore book-count error, title accuracy, dimension error, price error and floor/wall-area error are **not scored**. A fresh, permitted room with 60 or more books on two shelving units and eight non-book objects is still necessary to test the assignment's pass bars.
+The packet records 20 vision calls and 30 grounding calls. Stage logs include eight main vision steps averaging 14.63 s, 25 OCR steps averaging 1.06 s, and 31 pricing steps averaging 5.82 s. Monetary API cost is `null`: free-tier account charges and equivalent cost were not verified. No percentage accuracy or unsupported valuation is inferred from this run.

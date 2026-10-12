@@ -1,0 +1,80 @@
+{
+  "scope": "Recorded screenshot camera region and real Live API; development check, not a physical iPhone sweep",
+  "mode": "correction",
+  "sweep_id": "963ab8cdd1f444adaaaa69e7be863d6c",
+  "ready": true,
+  "seconds_to_saved_title": 1.172,
+  "books": [
+    {
+      "id": "b0001",
+      "title": "The New Empire of AI",
+      "author": "Rachel Adams",
+      "status": "claimant_supplied",
+      "identity_source": "claimant_statement",
+      "evidence_verified": false,
+      "claimant_title": "The New Empire of AI"
+    }
+  ],
+  "guidance_mode": "brief",
+  "stage_log": [
+    {
+      "stage": "local_ocr",
+      "frame_ref": "frames/f000001.jpg",
+      "seconds": 1.064,
+      "status": "no_readable_text"
+    }
+  ],
+  "actions": [
+    {
+      "type": "action_result",
+      "ok": true,
+      "saved": true,
+      "id": "b0001",
+      "title": "The New Empire of AI",
+      "author": "Rachel Adams",
+      "status": "claimant_supplied",
+      "visually_verified": false,
+      "message": "Saved b0001: The New Empire of AI. You supplied this title; camera verification is pending."
+    },
+    {
+      "type": "action_result",
+      "ok": true,
+      "saved": true,
+      "id": "b0001",
+      "title": "The New Empire of AI",
+      "author": "Rachel Adams",
+      "status": "claimant_supplied",
+      "visually_verified": false,
+      "message": "Saved b0001: The New Empire of AI. You supplied this title; camera verification is pending."
+    }
+  ],
+  "transcript": [
+    {
+      "speaker": "Agent",
+      "text": "The New Empire of "
+    },
+    {
+      "speaker": "Agent",
+      "text": "AI by Rachel"
+    },
+    {
+      "speaker": "Agent",
+      "text": " Adams has been"
+    },
+    {
+      "speaker": "Agent",
+      "text": " registered, and scanning"
+    },
+    {
+      "speaker": "Agent",
+      "text": " is running."
+    }
+  ],
+  "elapsed_seconds": 14.953,
+  "downloaded_titles": [
+    "The New Empire of AI"
+  ],
+  "download_has_title": true,
+  "download_report_has_title": true,
+  "all_assignment_bars_passed": false
+}

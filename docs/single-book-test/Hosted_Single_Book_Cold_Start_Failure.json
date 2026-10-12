@@ -1,0 +1,23 @@
+{
+  "scope": "Recorded screenshot camera region and real Live API; development check, not a physical iPhone sweep",
+  "mode": "visual",
+  "sweep_id": "2780dd58c7f6483da3889097f9828b56",
+  "ready": true,
+  "books": [],
+  "guidance_mode": "brief",
+  "stage_log": [
+    {"stage": "local_ocr", "frame_ref": "frames/f000001.jpg", "seconds": 8.0, "status": "TimeoutError"},
+    {"stage": "vision", "frame_ref": "frames/f000001.jpg", "seconds": 10.139, "status": "ServerError"}
+  ],
+  "actions": [],
+  "transcript": [
+    {"speaker": "Agent", "text": "Scanning is "},
+    {"speaker": "Agent", "text": "running."}
+  ],
+  "elapsed_seconds": 103.921,
+  "downloaded_titles": [],
+  "download_has_title": false,
+  "download_report_has_title": false,
+  "all_assignment_bars_passed": false,
+  "provenance_note": "Reconstructed from the exact hosted test command output after its ZIP was overwritten by the warm replay. No absent ZIP is implied."
+}

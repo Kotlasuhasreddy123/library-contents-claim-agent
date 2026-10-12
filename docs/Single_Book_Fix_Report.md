@@ -23,7 +23,13 @@ A free pretrained RapidOCR reader now runs on the server CPU. Readable text is s
 | Computer-spoken “stop explaining and start scanning” after the final prompt change | Agent answered “Scanning is running.” without another setup explanation |
 | Automated regression checks | 79 passed; browser workflow checks passed |
 
-The voice test used generated speech through the real Live API, not a physical iPhone microphone. The visual check replayed the screenshot camera region, not a live room sweep. The local test disabled the separate image-request stage to isolate the new Live-plus-OCR route. Hosted verification is recorded separately after deployment.
+The voice test used generated speech through the real Live API, not a physical iPhone microphone. The visual check replayed the screenshot camera region, not a live room sweep. The local test disabled the separate image-request stage to isolate the new Live-plus-OCR route.
+
+## Hosted replay and free-CPU cold start
+
+The first hosted replay after the repair **failed**: the cold OCR model exceeded its eight-second limit, the separate image call returned `ServerError`, and the downloadable packet had zero books. Its measured summary is retained as `Hosted_Single_Book_Cold_Start_Failure.json`; the failed ZIP was overwritten by the next replay. Repeating the identical saved image after the server had warmed saved **The New Empire of AI** as camera verified in **5.406 seconds**. The downloaded JSON and report both contained the title; the author remained unknown. A separate hosted command check, with a blank frame, saved the user's title and author in **1.172 seconds**, marked both claimant supplied, and retained them in the download. The brief-mode response did not repeat onboarding.
+
+The new deployment loads the free OCR model during server startup and extends the camera OCR limit to 30 seconds; an OCR failure can be retried against the same saved frame. Render's startup log confirmed the reader loaded before the new service went live. Its first hosted screenshot replay then saved **The New Empire of AI** as camera verified in **8.219 seconds**; the OCR stage took **3.610 seconds**, and both downloaded files retained the title. This is one successful cold deployment replay, not a reliability rate. The separate Gemini image-service error remains recorded and may recur independently.
 
 These results do not establish the 60-book count/title accuracy targets, local-price accuracy, room geometry, spine dimensions, or a passing assignment demonstration. The original library video remains development material. Independent ground truth and an unedited full-room demonstration are still required.
 

@@ -2,6 +2,10 @@
 
 You have permission to film. You do not yet have a tape measure. Ask the staff whether you can borrow a tape measure or ruler. If you cannot, test recognition and live interaction today and leave the measurement results unmeasured. A paper reference can supply model scale; it cannot substitute for the brief's independent tape-measured ground truth.
 
+## First: your one-book check
+
+Open the updated site in iPhone Safari, unlock it with the app access code, and start a fresh sweep with **Keep voice brief** checked. Show the front cover of *The New Empire of AI* steadily in bright light. Wait for the inventory row. A **Camera text verified** badge means saved pixels supported the title. If it is missing, say “Register this book as The New Empire of AI by Rachel Adams,” or use **Save or correct a book title**. Confirm the title actually appears in the inventory with **You supplied this**; that is a useful saved correction, but not an automatic recognition result. Say “Stop explaining and start scanning” to check that the agent follows your preference. Finish and download the ZIP immediately. Confirm `claim_packet.json` and `report.html` retain the title. Record any mismatch and keep the ZIP.
+
 ## Start with three to five books
 
 1. Before opening the app, write down the actual count and the complete titles you can read. Do not move books or scan barcodes for the agent. Include an unreadable spine if one is present.

@@ -1,0 +1,81 @@
+{
+  "scope": "Recorded screenshot camera region and real Live API; development check, not a physical iPhone sweep",
+  "mode": "visual",
+  "sweep_id": "557ff173ab7b4e7da53eb05bf0ada592",
+  "ready": true,
+  "seconds_to_saved_title": 3.063,
+  "finished": true,
+  "books": [
+    {
+      "id": "b0001",
+      "title": "The New Empire of AI",
+      "author": "",
+      "status": "identified",
+      "identity_source": "local_ocr",
+      "evidence_verified": true,
+      "claimant_title": null
+    }
+  ],
+  "guidance_mode": "brief",
+  "stage_log": [
+    {
+      "stage": "local_ocr",
+      "frame_ref": "frames/f000001.jpg",
+      "seconds": 1.532,
+      "status": "read"
+    },
+    {
+      "stage": "pricing",
+      "ref_id": "b0001",
+      "seconds": 8.172,
+      "status": "verified"
+    },
+    {
+      "stage": "time_to_packet",
+      "seconds": 8.187,
+      "status": "pass"
+    }
+  ],
+  "actions": [
+    {
+      "type": "action_result",
+      "ok": true,
+      "saved": true,
+      "id": "b0001",
+      "title": "The New Empire of AI",
+      "author": "",
+      "status": "identified",
+      "visually_verified": true,
+      "message": "Saved b0001: The New Empire of AI. Camera text verified by local OCR."
+    }
+  ],
+  "transcript": [
+    {
+      "speaker": "Agent",
+      "text": "Scanning. Show your "
+    },
+    {
+      "speaker": "Agent",
+      "text": "first row."
+    },
+    {
+      "speaker": "Agent",
+      "text": "Saved The New "
+    },
+    {
+      "speaker": "Agent",
+      "text": "Empire of AI,"
+    },
+    {
+      "speaker": "Agent",
+      "text": " camera-verified."
+    }
+  ],
+  "elapsed_seconds": 11.25,
+  "downloaded_titles": [
+    "The New Empire of AI"
+  ],
+  "download_has_title": true,
+  "download_report_has_title": true,
+  "all_assignment_bars_passed": false
+}

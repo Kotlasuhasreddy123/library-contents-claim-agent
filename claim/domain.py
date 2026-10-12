@@ -30,6 +30,8 @@ class Detection(BaseModel):
     evidence_verified: bool = False  # Set by code only after a separate crop read.
     crop_box_2d:list[float]=Field(default_factory=list)
     geometry_method:str='spine_quadrilateral'
+    surface:str='spine'
+    identity_source:str='camera_crop'
 
 
 class Scene(BaseModel):
@@ -55,7 +57,7 @@ def blank_packet(sid, country, currency, device):
         room=dict(length_m=None, width_m=None, height_m=None, floor_area_m2=None,
                   wall_area_m2=None, shelved_wall_area_m2=None, scale_method='', confidence=0,
                   floor_area_sqft=None, wall_area_sqft=None, shape='', evidence=[]),
-        books=[], items=[], totals={}, review_queue=[],
+        books=[], items=[], totals={}, review_queue=[],interaction=dict(guidance_mode='brief'),
         evidence_manifest=[], capture_issues=[], stage_log=[], corrections=[],
         status='capturing', assumptions=[
             'Amounts are contents valuations, not coverage decisions or negotiated approvals.',
@@ -98,7 +100,7 @@ def recompute(packet):
             eligible_items.append(i)
     for b in books:
         if b.get('excluded'): review(b['id'],b.get('exclusion_reason') or 'Excluded by claimant; retained in audit log'); continue
-        if b['status']!='identified': review(b['id'], b.get('rare_reason') or 'Spine identity unresolved')
+        if b['status']!='identified': review(b['id'], b.get('rare_reason') or ('Title supplied by claimant; camera verification pending' if b['status']=='claimant_supplied' else 'Book identity unresolved'))
         if b['id_confidence']<0.9: review(b['id'],'Identification confidence below 0.90; model confidence is not calibrated')
         for name in ['spine_height_cm','spine_thickness_cm']:
             if b[name] is None: review(b['id'],'Missing calibrated '+name)
@@ -130,6 +132,8 @@ def recompute(packet):
     active=[b for b in books if not b.get('excluded')]
     excluded_books=sum(1 for b in active if b['status']!='identified' or not valid_price(b['replacement_cost'],currency))
     packet['totals']=dict(book_count=len(active),books_identified=sum(b['status']=='identified' for b in active),
+        books_claimant_supplied=sum(b['status']=='claimant_supplied' for b in active),
+        books_visually_observed=sum(b.get('observed_in_camera',True) for b in active),
         books_unidentified=sum(b['status']=='unidentified' for b in active),
         books_needs_appraisal=sum(b['status']=='needs_appraisal' for b in active),
         shelf_run_m=round(run,4) if by_row else None,

@@ -52,7 +52,8 @@ function setPhase(value) {
 }
 
 function captureControls(enabled) {
-  ['finish','send','setzone','inspect','shelf-select','row-select','next-row'].forEach(id => $(id).disabled = !enabled);
+  ['finish','send','setzone','inspect','shelf-select','row-select','next-row','brief-mode'].forEach(id => $(id).disabled = !enabled);
+  $('save-book').disabled = !enabled || !latestFrame;
   $('row-select').disabled = !enabled || $('shelf-select').value === 'room';
   $('next-row').disabled = !enabled || $('shelf-select').value === 'room';
 }
@@ -158,18 +159,22 @@ function render(packet) {
     const name = document.createElement('span'), meta = document.createElement('span');
     name.className = 'item-name'; meta.className = 'item-meta';
     name.textContent = line.title || line.description || 'Unidentified book';
-    meta.textContent = line.id + (line.shelf ? ' · ' + line.shelf.replace(/^unit(\d+)-row(\d+)$/, 'Shelf $1 · Row $2') : '');
+    meta.textContent = line.id + (line.author ? ' · ' + line.author : '') + (line.shelf ? ' · ' + line.shelf.replace(/^unit(\d+)-row(\d+)$/, 'Shelf $1 · Row $2') : '');
     cell.append(name, meta); tr.append(cell);
     const stateCell = document.createElement('td'), badge = document.createElement('span');
     const state = line.excluded ? 'excluded' : line.status;
     badge.className = 'item-status ' + state;
-    badge.textContent = ({identified:'Identified',unidentified:'Unidentified',needs_appraisal:'Appraisal',priced:'Priced',excluded:'Excluded',range:line.replacement_cost?.low == null ? 'Needs price' : 'Price range'})[state] || 'Review';
+    badge.textContent = ({identified:line.identity_source === 'local_ocr' ? 'Camera text verified' : 'Identified',claimant_supplied:'You supplied this',unidentified:'Unidentified',needs_appraisal:'Appraisal',priced:'Priced',excluded:'Excluded',range:line.replacement_cost?.low == null ? 'Needs price' : 'Price range'})[state] || 'Review';
     stateCell.append(badge); tr.append(stateCell);
     const evidence = document.createElement('td'), a = document.createElement('a');
     a.className = 'evidence-link'; a.textContent = 'View'; a.title = 'Open saved frame for ' + name.textContent;
     a.setAttribute('aria-label', a.title); a.href = `/api/sweeps/${sid}/files/${line.frame_ref}`; a.target = '_blank'; a.rel = 'noopener';
     evidence.append(a); tr.append(evidence); $('inventory').append(tr);
   }
+  const selected = $('book-target').value;
+  $('book-target').replaceChildren(new Option('Only book in the current row','current'), ...packet.books.filter(b => !b.excluded).map(b => new Option(b.id + ' · ' + (b.title || 'Unidentified book'),b.id)));
+  if ([...$('book-target').options].some(option => option.value === selected)) $('book-target').value = selected;
+  $('brief-mode').checked = packet.interaction?.guidance_mode !== 'guided';
   $('review-count').textContent = reviewGroups.size;
   $('reviews').replaceChildren(...[...reviewGroups].map(([ref,reasons]) => { const li = document.createElement('li'); li.textContent = ref + ': ' + [...reasons].join('; '); return li; }));
   if (!packet.review_queue.length) { const li = document.createElement('li'); li.textContent = 'No unresolved entries have been logged yet.'; $('reviews').append(li); }
@@ -278,6 +283,7 @@ async function start() {
     sid = result.id; ended = false; latestFrame = null; points = []; calImage = null;
     render(result.packet); $('results').hidden = true; $('downloads').hidden = true;
     $('transcript').replaceChildren(); $('calibration').hidden = true; $('review-details').open = false;
+    $('save-receipt').hidden = true; $('book-title').value = ''; $('book-author').value = '';
     $('camera-placeholder-title').textContent = 'Connecting your camera';
     $('camera-placeholder-detail').textContent = 'Keep this page open and allow camera and microphone access.';
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -295,8 +301,16 @@ async function start() {
       else if (m.type === 'interrupted') stopPlayback();
       else if (m.type === 'transcript') transcript(m.speaker, m.text);
       else if (m.type === 'guidance') $('guidance').textContent = m.text;
+      else if (m.type === 'action_result') {
+        const text = m.saved ? m.message : m.reason || 'That action could not be saved.';
+        $('save-receipt').textContent = text; $('save-receipt').hidden = false;
+        $('save-receipt').classList.toggle('error',!m.ok);
+        $('save-book').disabled = !ready || ended || !latestFrame;
+        transcript('App',text); status(text,!m.ok);
+      }
+      else if (m.type === 'capture_stopped') beginFinish(false);
       else if (m.type === 'state') { render(m.packet); latestFrame = m.latest_frame; if (m.zone) syncZone(m.zone); }
-      else if (m.type === 'frame_saved') { latestFrame = m.frame_ref; $('freeze').disabled = phase !== 'scanning'; }
+      else if (m.type === 'frame_saved') { latestFrame = m.frame_ref; $('freeze').disabled = phase !== 'scanning'; $('save-book').disabled = phase !== 'scanning'; }
       else if (m.type === 'complete') { render(m.packet); status(m.summary); showDownloads(); }
       else if (m.type === 'error') { status(m.text, true); transcript('App',m.text); }
     };
@@ -356,11 +370,21 @@ $('next-row').onclick = () => {
 };
 $('start').onclick = start; $('stop').onclick = stopAll; $('stop-result').onclick = stopAll;
 $('new-scan').onclick = async () => { await closeMedia(); setPhase('prepare'); $('start').disabled = false; status('Choose your country, then start a new room. Previous evidence remains saved.'); $('start').focus(); };
-$('finish').onclick = () => {
-  ended = true; updateTimer(); stopCapture(); setPhase('processing'); send({type:'finish'});
+function beginFinish(notify = true) {
+  if (ended) return;
+  ended = true; updateTimer(); stopCapture(); setPhase('processing'); if (notify) send({type:'finish'});
   $('camera-placeholder-title').textContent = 'Your scan is saved';
   $('camera-placeholder-detail').textContent = 'Identification and source checks are finishing. The voice summary will follow.';
   status('Sweep ended. Preparing your packet. Camera and microphone are now off.');
+}
+$('finish').onclick = () => beginFinish(true);
+$('brief-mode').onchange = () => { stopPlayback(); send({type:'guidance_mode',mode:$('brief-mode').checked ? 'brief' : 'guided'}); };
+$('book-form').onsubmit = event => {
+  event.preventDefault();
+  const title = $('book-title').value.trim();
+  if (!title || !ready || ended || !latestFrame) { status('Start the camera and hold the book in view before saving a title.',true); return; }
+  send({type:'register_book',title,author:$('book-author').value.trim(),ref_id:$('book-target').value});
+  $('save-book').disabled = true; $('save-receipt').textContent = 'Saving your title…'; $('save-receipt').hidden = false;
 };
 $('inspect').onclick = () => { send({type:'inspect'}); $('guidance').textContent = 'Checking the latest saved view. Keep this shelf steady.'; };
 $('setzone').onclick = () => { const zone = $('zone').value.trim(); if (!/^[a-zA-Z0-9_-]{1,60}$/.test(zone)) { status('Use a short shelf label with letters, numbers, dashes or underscores.',true); return; } syncZone(zone); send({type:'zone',zone}); };

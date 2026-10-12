@@ -14,8 +14,8 @@ def relative(pred,true):
 
 
 def evaluate(p,gt):
-    metrics={}; books={b['id']:b for b in p['books'] if not b.get('excluded')}
-    n=gt.get('book_count'); count=p['totals']['book_count']
+    metrics={}; books={b['id']:b for b in p['books'] if not b.get('excluded') and b.get('observed_in_camera',True)}
+    n=gt.get('book_count'); count=p['totals'].get('books_visually_observed',p['totals']['book_count'])
     e=relative(count,n);metrics['book_count']=dict(system=count,truth=n,error=e,pass_bar=.05,passed=e<=.05 if e is not None else None)
     titles=gt.get('titles',[]);legible=[t for t in titles if t.get('human_legible') is True]
     correct=0; wrong=0; confident=0; matched=set()

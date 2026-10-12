@@ -1,0 +1,68 @@
+{
+  "scope": "Computer-synthesized spoken commands through the real Live API, with a blank camera frame. This checks voice actions, not physical iPhone audio or visual identification.",
+  "sweep_id": "4914c0370d89493285cd333de545d656",
+  "books": [
+    {
+      "id": "b0001",
+      "title": "The New Empire of AI",
+      "author": "Rachel Adams",
+      "status": "claimant_supplied",
+      "identity_source": "claimant_statement",
+      "evidence_verified": false
+    }
+  ],
+  "guidance_mode": "brief",
+  "actions": [
+    {
+      "type": "action_result",
+      "ok": true,
+      "saved": true,
+      "id": "b0001",
+      "title": "The New Empire of AI",
+      "author": "Rachel Adams",
+      "status": "claimant_supplied",
+      "visually_verified": false,
+      "message": "Saved b0001: The New Empire of AI. You supplied this title; camera verification is pending."
+    }
+  ],
+  "transcript": [
+    {
+      "speaker": "Agent",
+      "text": "Scanning is "
+    },
+    {
+      "speaker": "You",
+      "text": "I know the instructions. Stop explaining and start scanning."
+    },
+    {
+      "speaker": "Agent",
+      "text": "Scanning is "
+    },
+    {
+      "speaker": "Agent",
+      "text": "running."
+    },
+    {
+      "speaker": "You",
+      "text": "The title is The New Empire of AI by Rachel Adams. Please register it in the inventory."
+    },
+    {
+      "speaker": "Agent",
+      "text": "Registered claimant-supplied title "
+    },
+    {
+      "speaker": "Agent",
+      "text": "The New"
+    },
+    {
+      "speaker": "Agent",
+      "text": " Empire of AI."
+    }
+  ],
+  "interrupted_events": 3,
+  "finished": true,
+  "downloaded_titles": [
+    "The New Empire of AI"
+  ],
+  "download_has_correct_title": true
+}

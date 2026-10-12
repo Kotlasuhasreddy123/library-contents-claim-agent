@@ -59,8 +59,10 @@ class PipelineTests(unittest.TestCase):
     def test_spoken_title_stays_claimant_statement(self):
         server.merge_scene(self.s,self.ref,self.scene('','unreadable'),'unit1-row1')
         server.correct(self.s,dict(ref_id='b0001',action='title',value='Known Book'))
-        self.assertEqual(self.s.packet['books'][0]['title'],'')
+        self.assertEqual(self.s.packet['books'][0]['title'],'Known Book')
         self.assertEqual(self.s.packet['books'][0]['claimant_title'],'Known Book')
+        self.assertEqual(self.s.packet['books'][0]['status'],'claimant_supplied')
+        self.assertFalse(self.s.packet['books'][0]['evidence_verified'])
 
     def test_model_self_transcription_cannot_confirm_title(self):
         scene=self.scene();scene.detections[0].evidence_verified=False

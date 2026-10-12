@@ -10,6 +10,7 @@ from google.genai import types
 from .domain import Scene
 from .evidence import sanitize_scene, agree_title, text_key, valid_quad
 from .domain import Detection
+from .local_ocr import read_text, supports_title, readable_text
 
 
 class ShelfDetection(BaseModel):
@@ -23,6 +24,7 @@ class ShelfDetection(BaseModel):
     description:str=''
     orientation:str='upright'
     rare_reason:str=''
+    surface:str='spine'
 
 
 class ShelfScene(BaseModel):
@@ -35,7 +37,9 @@ class ShelfScene(BaseModel):
 SHELF_PROMPT='''Inspect only the PRIMARY FOREGROUND shelf row crossing the middle of
 this camera image. The user will show other rows separately. Ignore remote background
 shelves, books seen through shelf gaps and adjacent rows above or below the current row.
-Return every physical book spine in this row, including flat or stacked books, with a tight
+Return every physical book in this row, including flat or stacked books and visible front
+covers. A cover is a valid identity view; do not reject it because it is not a spine.
+Set surface to spine, cover or unknown. Return each book with a tight
 box_2d [ymin,xmin,ymax,xmax] normalized to 0-1000 relative to THIS IMAGE. Do not pad the
 coordinates to a square. spine_polygon is four actual visible spine corners in clockwise
 [x,y] order starting at top left; leave empty if uncertain. kind is book
@@ -113,7 +117,7 @@ def proposal_to_scene(proposal):
         ymin,xmin,ymax,xmax=box
         quad=[[xmin,ymin],[xmax,ymin],[xmax,ymax],[xmin,ymax]]
         method='axis_aligned_box'
-        if valid_quad(item.spine_polygon):
+        if item.surface=='spine' and valid_quad(item.spine_polygon):
             from .measurement import iou
             if iou(quad,item.spine_polygon)>=.8:
                 quad=item.spine_polygon;method='spine_quadrilateral'
@@ -159,6 +163,21 @@ async def verify_spine_reads(client,image_bytes,scene,telemetry,model):
     """
     candidates=[(i,d) for i,d in enumerate(scene.detections) if d.kind=='book' and d.title and d.confidence>=.9]
     if not candidates: return
+    cloud_candidates=[]
+    for index,d in candidates[:20]:
+        try:
+            rows=await asyncio.wait_for(asyncio.to_thread(read_text,image_bytes,d.polygon,d.surface),8)
+            if supports_title(d.title,rows):
+                d.evidence_verified=True;d.identity_source='local_ocr';d.text_visible=readable_text(rows)
+                for field in ('author','publisher','edition','isbn'):
+                    value=getattr(d,field)
+                    setattr(d,field,value if value and text_key(value) in text_key(d.text_visible) else '')
+                continue
+        except Exception:
+            pass  # Cloud read below can still recover a crop. Failure never confirms it.
+        cloud_candidates.append((index,d))
+    candidates=cloud_candidates
+    if not candidates: return
     if telemetry['vision_calls']>=int(os.getenv('MAX_VISION_CALLS','20')):
         scene.capture_issues.append('Title verification limit reached; candidate titles remain unidentified')
         return
@@ -192,7 +211,7 @@ async def verify_crop_batch(client,image_bytes,scene,telemetry,model,candidates,
             ys=[ymin*source.height/1000,ymax*source.height/1000]
         crop=source.crop((max(0,int(min(xs))),max(0,int(min(ys))),min(source.width,int(max(xs))+1),min(source.height,int(max(ys))+1)))
         if crop.width<3 or crop.height<3: continue
-        if crop.height>crop.width*1.5: crop=crop.rotate(90,expand=True)
+        if detection.surface!='cover' and crop.height>crop.width*1.5: crop=crop.rotate(90,expand=True)
         crop.thumbnail((750,94))
         montage.paste(crop,(65,row*100+(100-crop.height)//2))
         draw.text((8,row*100+35),str(index),fill='black',font=font)

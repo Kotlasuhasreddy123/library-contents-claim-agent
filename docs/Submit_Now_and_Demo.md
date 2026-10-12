@@ -8,8 +8,8 @@ The current 3:44 recording meets the duration cap, but it does **not** show a qu
 
 1. Open the local app with `OPEN_LOCAL_APP.cmd` in the Desktop assignment folder. Use the local address it opens. Keep the `.env` key private. If the app does not start, send the saved evidence and code; avoid spending the deadline on Render.
 2. For a new recording, point the camera only at shelves or your single book. Record the entire screen and spoken agent with the system microphone. Start recording before starting the sweep. Keep the take unedited, under six minutes, and show the downloadable result before stopping recording.
-3. Upload the unedited MP4 somewhere the hiring team can open without requesting access. Upload the exact evidence ZIP separately; it includes `claim_packet.json`, `report.html` and saved frames. Check both links in a private browser window.
-4. Share the private GitHub repository with the hiring team's exact GitHub usernames. The repository URL alone does not grant them access.
+3. Upload the unedited MP4 somewhere the hiring team can open without requesting access. The exact [evidence ZIP is already on Drive](https://drive.google.com/file/d/1z--f-ZrXnaT_udD797jhOmMVQbrIfkTh/view) with Viewer access; it includes `claim_packet.json`, `report.html` and saved frames. Check the video link in a private browser window.
+4. Share the [private GitHub repository](https://github.com/Kotlasuhasreddy123/library-contents-claim-agent) with the hiring team's exact GitHub usernames. The repository URL alone does not grant them access.
 5. Send the email draft below as a reply to the assignment message. Attach `Architecture_Note.html`, `Failure_Log_Current_Run.md`, `Ground_Truth_and_Results.xlsx` and `Current_Run_2026-10-12.md`; include the video and evidence ZIP links. The workbook's independent-ground-truth cells remain blank because no qualifying room was measured.
 
 ## Spoken demo script (about three minutes)
@@ -28,7 +28,7 @@ Subject: Library Contents Claim Agent — ShelfLedger prototype and evaluation e
 
 Hi Alok,
 
-I’m sharing ShelfLedger, my prototype for an evidence-backed library contents claim. The private repository is [repository link], the unedited demo is [video link], and the exact run’s packet, report and saved frames are [evidence ZIP link]. I have attached the architecture note, results workbook, current-run results and failure log.
+I’m sharing ShelfLedger, my prototype for an evidence-backed library contents claim. The private repository is https://github.com/Kotlasuhasreddy123/library-contents-claim-agent, the unedited demo is [add video link after uploading], and the exact run’s packet, report and saved frames are https://drive.google.com/file/d/1z--f-ZrXnaT_udD797jhOmMVQbrIfkTh/view. I have attached the architecture note, results workbook, current-run results and failure log.
 
 The current recording is a partial development run. It saved 42 book entries, including 20 camera-verified titles and one claimant-supplied title, but I could not access and independently measure a qualifying full room before the deadline. I therefore have not reported the required accuracy thresholds as passed. The packet preserves unknowns and review items, and the failure log explains the first-row recognition and voice-finish issues and the changes made. I would welcome a follow-up measured room test and a live architecture walkthrough.
 

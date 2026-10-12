@@ -90,12 +90,21 @@ def scan_status(s):
         state='No frame has been saved yet.'
     elif stages:
         state='The latest saved frame was analyzed.' if stages[-1]['status']=='ok' else 'The latest saved frame was saved, but image analysis failed.'
-    elif s.vision_lock.locked() or s.tasks:
+    elif s.vision_lock.locked() or any(task is not asyncio.current_task() for task in s.tasks):
         state='The latest frame was saved; image analysis is still running or queued.'
     else:
         state='The latest frame was saved but has not been analyzed. Tap Inspect this view to analyze it.'
     if issues: state+=' Recorded issues: '+'; '.join(issues)
-    return dict(ok=True,frame_ref=ref,frame_state=state,book_count=packet['totals']['book_count'],
+    first_views=[]
+    for entry in [row for row in packet['stage_log'] if row.get('stage')=='vision'][:3]:
+        first_ref=entry['frame_ref']
+        scene=s.scenes.get(first_ref)
+        detections=scene.detections if scene else []
+        first_views.append(dict(frame_ref=first_ref,analysis_status=entry['status'],
+            book_proposals=sum(d.kind=='book' for d in detections),
+            verified_title_proposals=sum(d.kind=='book' and d.evidence_verified for d in detections),
+            recorded_issues=[row['reason'] for row in packet['capture_issues'] if row.get('frame_ref')==first_ref][-2:]))
+    return dict(ok=True,frame_ref=ref,frame_state=state,first_analyzed_views=first_views,book_count=packet['totals']['book_count'],
         books_identified=packet['totals']['books_identified'],
         books_claimant_supplied=packet['totals']['books_claimant_supplied'],
         other_items=len(packet['items']),sweep_ended=s.ended is not None,
@@ -154,7 +163,7 @@ async def apply_tool(s,name,args,send,live=None):
 async def claimant_command(s,text,send,live=None):
     lower=text.casefold().strip()
     if s.packet['interaction'].get('finish_confirmation_pending'):
-        if re.fullmatch(r'(?:yes[, ]+)?(?:confirm[, ]+)?(?:finish|end|close)(?: the)? (?:entire )?(?:sweep|scan)(?: now)?[.!]?|yes[, ]+finish[.!]?',lower):
+        if re.fullmatch(r'(?:yes[,. ]+)?(?:please )?(?:i want to )?(?:confirm[,. ]+)?(?:finish|end|close)(?: the)? (?:entire )?(?:sweep|scan)(?: now)?[.!]?|yes[, ]+finish[.!]?',lower):
             await confirm_finish(s,send,live)
             return
         if re.fullmatch(r'(?:no|cancel|keep scanning|continue scanning|do not finish|don.t finish)[.!]?',lower):

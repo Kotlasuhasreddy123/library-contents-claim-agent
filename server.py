@@ -719,6 +719,7 @@ async def live_socket(ws:WebSocket,sid):
                         await live.send_client_content(turns=types.Content(role='user',parts=[types.Part(text='APP current guidance mode: '+result['guidance_mode']+'. Follow it now; no setup repetition.')]),turn_complete=True)
                     elif kind=='finish':
                         # Keep audio connected for the final spoken summary. Stop creating new vision work.
+                        s.packet['interaction']['finish_confirmation_pending']=False
                         if s.finish_task: await s.finish_task
                         else: await finalize(s,send,live)
                     elif kind=='close': return

@@ -6,6 +6,8 @@ data/
 test-artifacts/
 .DS_Store
 node_modules/
+local-website.log
+local-website-error.log
 
 # Personal source videos and generated replay evidence stay outside Git.
 *.mov

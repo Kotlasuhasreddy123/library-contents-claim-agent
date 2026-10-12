@@ -14,6 +14,7 @@ import time
 import uuid
 import zipfile
 import threading
+import tempfile
 from collections import deque
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
@@ -724,11 +726,19 @@ def get_file(sid,file_path):
 def download(sid):
     if not re.fullmatch(r'[a-f0-9]{32}',sid) or not (DATA/sid).is_dir(): raise HTTPException(404)
     if sid in sessions: sessions[sid].save()
-    buf=io.BytesIO()
-    with zipfile.ZipFile(buf,'w',zipfile.ZIP_DEFLATED) as z:
-        for p in (DATA/sid).rglob('*'):
-            if p.is_file() and p.suffix!='.tmp': z.write(p,p.relative_to(DATA/sid).as_posix())
-    return Response(buf.getvalue(),media_type='application/zip',headers={'Content-Disposition':f'attachment; filename="sweep-{sid}.zip"'})
+    # A multi-minute capture can contain hundreds of JPEGs. Build the archive on
+    # disk so downloading it does not allocate the entire ZIP in server RAM.
+    with tempfile.NamedTemporaryFile(prefix=f'sweep-{sid}-',suffix='.zip',dir=DATA,delete=False) as temp:
+        archive=Path(temp.name)
+    try:
+        with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
+            for p in (DATA/sid).rglob('*'):
+                if p.is_file() and p.suffix!='.tmp': z.write(p,p.relative_to(DATA/sid).as_posix())
+    except Exception:
+        archive.unlink(missing_ok=True)
+        raise
+    return FileResponse(archive,media_type='application/zip',
+        filename=f'sweep-{sid}.zip',background=BackgroundTask(archive.unlink,missing_ok=True))
 
 
 @app.post('/api/sweeps/{sid}/second-country')

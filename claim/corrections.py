@@ -19,7 +19,7 @@ def register_book(session,args):
         exact=[b for b in matches if text_key(b.get('title',''))==text_key(title)]
         if len(exact)==1: matches=exact
         if len(matches)>1:
-            return dict(ok=False,reason='More than one book is in this row. Choose its inventory ID.',
+            return dict(ok=False,reason='More than one book is in this row. Click Name this beside the right book, then save its title.',
                 choices=[dict(id=b['id'],title=b.get('title','')) for b in matches])
     created=not matches
     if created:

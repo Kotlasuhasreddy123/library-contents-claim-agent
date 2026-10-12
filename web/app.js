@@ -160,7 +160,19 @@ function render(packet) {
     name.className = 'item-name'; meta.className = 'item-meta';
     name.textContent = line.title || line.description || 'Unidentified book';
     meta.textContent = line.id + (line.author ? ' · ' + line.author : '') + (line.shelf ? ' · ' + line.shelf.replace(/^unit(\d+)-row(\d+)$/, 'Shelf $1 · Row $2') : '');
-    cell.append(name, meta); tr.append(cell);
+    cell.append(name, meta);
+    if (line.id.startsWith('b') && !line.excluded && !ended) {
+      const choose = document.createElement('button');
+      choose.type = 'button'; choose.className = 'name-this'; choose.textContent = 'Name this';
+      choose.setAttribute('aria-label', 'Name book ' + line.id);
+      choose.onclick = () => {
+        $('title-correction').open = true;
+        $('book-target').value = line.id;
+        $('book-title').focus();
+      };
+      cell.append(choose);
+    }
+    tr.append(cell);
     const stateCell = document.createElement('td'), badge = document.createElement('span');
     const state = line.excluded ? 'excluded' : line.status;
     badge.className = 'item-status ' + state;

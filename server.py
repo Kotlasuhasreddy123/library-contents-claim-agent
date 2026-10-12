@@ -132,17 +132,28 @@ class Session:
         self.quality_seen=set(); self.last_quality_guidance=0
         self.ocr_callback=None; self.ocr_frames=set(); self.finish_task=None
         self.claimant_audio_text=''; self.last_claimant_command=''
+        self.save_lock=threading.RLock()
         self.client=genai.Client(api_key=os.getenv('GOOGLE_API_KEY'),http_options=types.HttpOptions(
             timeout=30000,retry_options=types.HttpRetryOptions(attempts=1))) if os.getenv('GOOGLE_API_KEY') else None
         self.save()
 
     def save(self):
-        # Atomic snapshots preserve captured work across server restart.
-        packet=public_packet(self.packet)
-        tmp=self.path/'packet.tmp'
-        tmp.write_text(json.dumps(packet,indent=2,allow_nan=False),encoding='utf-8')
-        tmp.replace(self.path/'claim_packet.json')
-        (self.path/'report.html').write_text(report(packet),encoding='utf-8')
+        # Browser, model and HTTP worker threads can save the same sweep.
+        with self.save_lock:
+            packet=public_packet(self.packet)
+            tmp=self.path/('packet.'+uuid.uuid4().hex+'.tmp')
+            try:
+                tmp.write_text(json.dumps(packet,indent=2,allow_nan=False),encoding='utf-8')
+                for attempt in range(3):
+                    try:
+                        tmp.replace(self.path/'claim_packet.json')
+                        break
+                    except PermissionError:
+                        if attempt==2: raise
+                        time.sleep(.05*(attempt+1))
+                (self.path/'report.html').write_text(report(packet),encoding='utf-8')
+            finally:
+                tmp.unlink(missing_ok=True)
 
     def image(self,ref):
         if not re.fullmatch(r'frames/f\d{6}\.jpg',ref): raise ValueError('Unknown frame reference')
@@ -174,7 +185,7 @@ def health(request:Request):
     return dict(ok=True,has_api_key=bool(os.getenv('GOOGLE_API_KEY')),
         access_required=False,hosted=hosted(),ephemeral_storage=os.getenv('CAPTURE_STORAGE_EPHEMERAL')=='1',
         live_model=os.getenv('LIVE_MODEL','gemini-3.8-live'),vision_model=os.getenv('VISION_MODEL','gemini-3.5-flash-lite'),
-        app_version='2026-10-12-stock-video-35')
+        app_version='2026-10-12-local-save-fix')
 
 
 @app.get('/docs/{name}')

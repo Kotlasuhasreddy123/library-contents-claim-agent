@@ -24,6 +24,8 @@ def valid_quad(points):
 def sanitize_scene(scene):
     accepted=[]
     for detection in scene.detections:
+        if detection.rare_reason.strip().casefold() in ('none','null','n/a','unknown','not applicable'):
+            detection.rare_reason=''
         if valid_quad(detection.polygon): accepted.append(detection)
         else: scene.capture_issues.append('Invalid detection geometry was discarded; retain this view for review')
     scene.detections=accepted

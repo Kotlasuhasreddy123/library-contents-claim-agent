@@ -6,3 +6,8 @@ data/
 test-artifacts/
 .DS_Store
 node_modules/
+
+# Personal source videos and generated replay evidence stay outside Git.
+*.mov
+*.mp4
+diagnostic-output/

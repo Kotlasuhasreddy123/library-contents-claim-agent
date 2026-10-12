@@ -1,0 +1,113 @@
+{
+  "video": {
+    "opened": true,
+    "width": 1080.0,
+    "height": 1920.0,
+    "fps": 59.942922596051176,
+    "frames": 5146.0,
+    "rotation": 90.0,
+    "duration_s": 85.84833333333333,
+    "source_filename": "IMG_9263.mov",
+    "source_sha256": "5468b46cae0dd835b6ca1f7717043f52f8e93bc1fe0b50a0ee744ac99e287a9b",
+    "sampling_seconds": [
+      0,
+      12,
+      24,
+      36,
+      48,
+      60,
+      72,
+      84
+    ]
+  },
+  "frame_results": [
+    {
+      "timestamp_s": 0,
+      "original_pipeline_status": "ok",
+      "proposal_reused": true,
+      "status": "analyzed",
+      "book_detections": 10,
+      "other_detections": 3,
+      "accepted_titles": 7,
+      "verification_seconds": 24.34,
+      "initial_pipeline_seconds": 41.125
+    },
+    {
+      "timestamp_s": 12,
+      "original_pipeline_status": "ok",
+      "proposal_reused": true,
+      "status": "analyzed",
+      "book_detections": 12,
+      "other_detections": 0,
+      "accepted_titles": 0,
+      "verification_seconds": 28.015,
+      "initial_pipeline_seconds": 40.141
+    },
+    {
+      "timestamp_s": 24,
+      "original_pipeline_status": "ok",
+      "proposal_reused": true,
+      "status": "analyzed",
+      "book_detections": 9,
+      "other_detections": 0,
+      "accepted_titles": 0,
+      "verification_seconds": 16.89,
+      "initial_pipeline_seconds": 37.609
+    },
+    {
+      "timestamp_s": 36,
+      "original_pipeline_status": "ServerError",
+      "proposal_reused": true,
+      "status": "failed_initial_detection",
+      "failure_type": "ServerError",
+      "provider_status": 504,
+      "accepted_titles": 0
+    },
+    {
+      "timestamp_s": 48,
+      "original_pipeline_status": "ReadTimeout",
+      "proposal_reused": true,
+      "status": "failed_initial_detection",
+      "failure_type": "ReadTimeout",
+      "provider_status": null,
+      "accepted_titles": 0
+    },
+    {
+      "timestamp_s": 60,
+      "original_pipeline_status": "ServerError",
+      "proposal_reused": true,
+      "status": "failed_initial_detection",
+      "failure_type": "ServerError",
+      "provider_status": 503,
+      "accepted_titles": 0
+    },
+    {
+      "timestamp_s": 72,
+      "original_pipeline_status": "ok",
+      "proposal_reused": true,
+      "status": "analyzed",
+      "book_detections": 7,
+      "other_detections": 3,
+      "accepted_titles": 0,
+      "verification_seconds": 28.015,
+      "initial_pipeline_seconds": 31.469
+    },
+    {
+      "timestamp_s": 84,
+      "original_pipeline_status": "ServerError",
+      "proposal_reused": true,
+      "status": "failed_initial_detection",
+      "failure_type": "ServerError",
+      "provider_status": 503,
+      "accepted_titles": 0
+    }
+  ],
+  "baseline_successful_frames": 0,
+  "received_initial_frames": 4,
+  "accepted_title_observations": 7,
+  "all_assignment_bars_passed": false,
+  "true_room_book_count": null,
+  "human_ground_truth_verified": false,
+  "confirmed_api_cost_usd": null,
+  "fresh_end_to_end_replay": false
+}

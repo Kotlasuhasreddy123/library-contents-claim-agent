@@ -114,7 +114,8 @@ class Session:
         self.vision_lock=asyncio.Lock(); self.send_lock=asyncio.Lock()
         self.last_vision=0; self.frame_count=0; self.connected=False; self.cancelled=False
         self.quality_seen=set(); self.last_quality_guidance=0
-        self.client=genai.Client(api_key=os.getenv('GOOGLE_API_KEY')) if os.getenv('GOOGLE_API_KEY') else None
+        self.client=genai.Client(api_key=os.getenv('GOOGLE_API_KEY'),http_options=types.HttpOptions(
+            timeout=30000,retry_options=types.HttpRetryOptions(attempts=1))) if os.getenv('GOOGLE_API_KEY') else None
         self.save()
 
     def save(self):
@@ -154,7 +155,7 @@ def health(request:Request):
         return dict(ok=True,has_api_key=False,access_required=True,hosted=hosted())
     return dict(ok=True,has_api_key=bool(os.getenv('GOOGLE_API_KEY')),
         access_required=False,hosted=hosted(),ephemeral_storage=os.getenv('CAPTURE_STORAGE_EPHEMERAL')=='1',
-        live_model=os.getenv('LIVE_MODEL','gemini-3.8-live'),vision_model=os.getenv('VISION_MODEL','gemini-3.5-flash-lite'))
+        live_model=os.getenv('LIVE_MODEL','gemini-3.8-live'),vision_model=os.getenv('VISION_MODEL','gemini-3.1-flash-lite'))
 
 
 @app.get('/docs/{name}')
@@ -213,6 +214,9 @@ def measure_line(s,line):
 
 
 def _measure_line(s,line):
+    if line.get('geometry_method')=='axis_aligned_box':
+        line['measurement_review']='Perspective-correct spine corners are unavailable; a detection box is not metric spine geometry'
+        return
     isbook='title' in line
     H=s.metric(line['frame_ref'],'shelf' if isbook else 'item',line.get('zone','') if isbook else line['id'])
     if H is None: return
@@ -303,6 +307,12 @@ def merge_scene(s,ref,scene,zone):
         except (ValueError,cv2.error):
             s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Unstable object projection; detection retained only in raw observations'))
             continue
+        if d.kind=='item' and d.category=='physical_media' and re.search(r'\b(?:DVD|Blu[ -]?ray|CD|compact disc)\b',d.text_visible,re.I):
+            for previous in s.packet['books']:
+                if previous.get('zone')==zone and not previous.get('excluded') and iou(poly,previous['anchor_polygon'])>.5:
+                    previous['excluded']=True
+                    previous['exclusion_reason']='Reclassified as a media case from visible format evidence'
+                    s.packet['corrections'].append(dict(action='reclassify_media_case',ref_id=previous['id'],frame_ref=ref,recorded_at=now()))
         group=s.packet['books'] if d.kind=='book' else s.packet['items']
         candidates=[line for line in group if line.get('zone')==zone and iou(poly,line['anchor_polygon'])>0.5]
         title=verified_text(d.title,d.text_visible) if d.evidence_verified else ''
@@ -311,6 +321,9 @@ def merge_scene(s,ref,scene,zone):
             line=max(candidates,key=lambda v:iou(poly,v['anchor_polygon']))
             if line['id'] in matched_ids: continue
             matched_ids.add(line['id'])
+            if d.geometry_method=='spine_quadrilateral' and line.get('geometry_method')=='axis_aligned_box':
+                line.update(geometry_method=d.geometry_method,frame_ref=ref,polygon_px=d.polygon)
+                line.pop('measurement_review',None)
             line.setdefault('observations',[]).append(dict(frame_ref=ref,text=d.text_visible,confidence=d.confidence))
             if d.kind=='book' and title and line['title'] and title.lower()!=line['title'].lower():
                 line['tracking_review']='Conflicting titles across matched frames'; line['status']='unidentified'; line['title']=''; line['id_confidence']=0
@@ -333,7 +346,8 @@ def merge_scene(s,ref,scene,zone):
             if not any(x.get('reason')==issue['reason'] for x in s.packet['capture_issues']): s.packet['capture_issues'].append(issue)
             continue
         common=dict(id=('b' if d.kind=='book' else 'i')+str(len(group)+1).zfill(4),zone=zone,
-                    frame_ref=ref,polygon_px=d.polygon,anchor_polygon=poly,observations=[],excluded=False)
+                    frame_ref=ref,polygon_px=d.polygon,anchor_polygon=poly,observations=[],excluded=False,
+                    geometry_method=d.geometry_method)
         if d.kind=='book':
             identified=bool(title) and d.confidence>=0.9
             line=dict(common,shelf=zone,position=len([b for b in group if b['shelf']==zone])+1,
@@ -361,7 +375,7 @@ async def analyze(s,ref,zone,send):
         if s.packet['telemetry']['vision_calls']>=maxcalls: return
         start=time.monotonic(); s.packet['telemetry']['vision_calls']+=1
         try:
-            scene=await asyncio.wait_for(inspect_frame(s.client,(s.path/ref).read_bytes(),s.packet['telemetry']),40)
+            scene=await asyncio.wait_for(inspect_frame(s.client,(s.path/ref).read_bytes(),s.packet['telemetry'],view=zone),62)
             (s.path/(Path(ref).stem+'.raw_observations.json')).write_text(scene.model_dump_json(indent=2),encoding='utf-8')
             height,width=s.image(ref).shape[:2]
             scene=normalized_scene(scene,width,height)
@@ -379,7 +393,13 @@ async def analyze(s,ref,zone,send):
             status=type(e).__name__
             detail=str(e)[:180] if isinstance(e,ValueError) else status
             s.packet['capture_issues'].append(dict(frame_ref=ref,reason='Vision stage failed: '+detail))
-            await send(dict(type='guidance',text='This view could not be processed. Hold the same row steady and tap Inspect again. Saved evidence is retained.'))
+            provider_status=getattr(e,'code',None)
+            busy=status in ('ServerError','ReadTimeout','TimeoutError') or provider_status in (429,503,504)
+            if provider_status==429:
+                message='The free image-service request limit was reached. Your frame was saved. Download this run and retry after the project quota resets.'
+            else:
+                message='The image service is busy or timed out. Your frame was saved. Wait, then inspect this row again.' if busy else 'This view could not be processed. Hold the same row steady and tap Inspect again. Saved evidence is retained.'
+            await send(dict(type='guidance',text=message))
         s.packet['stage_log'].append(dict(stage='vision',frame_ref=ref,seconds=round(time.monotonic()-start,3),status=status))
         s.save(); await send(dict(type='state',packet=public_packet(s.packet),latest_frame=s.last,zone=s.zone))
 
@@ -472,7 +492,7 @@ async def finalize(s,send,live=None):
     # Reserve most of the five-minute budget for prices; do not leave work running after the deadline.
     pending=list(s.tasks)
     if pending:
-        done,left=await asyncio.wait(pending,timeout=35)
+        done,left=await asyncio.wait(pending,timeout=62)
         for task in left: task.cancel()
         if left: s.packet['capture_issues'].append(dict(frame_ref='sweep',reason='Vision work exceeded finalization budget'))
     start_pricing(s,send)

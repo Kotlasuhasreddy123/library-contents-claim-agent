@@ -93,5 +93,15 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(self.s.packet['books']),1)
         self.assertEqual(self.s.anchors['unit1-row1'],other)
 
+    def test_dvd_reclassification_removes_prior_book_from_active_count(self):
+        server.merge_scene(self.s,self.ref,self.scene(),'unit1-row1')
+        detection=Detection(kind='item',category='physical_media',text_visible='Known Book DVD',description='DVD case',polygon=[[10,10],[30,10],[30,210],[10,210]],confidence=.96)
+        server.merge_scene(self.s,self.ref,Scene(detections=[detection]),'unit1-row1')
+        packet=server.public_packet(self.s.packet)
+        self.assertEqual(packet['totals']['book_count'],0)
+        self.assertEqual(len(packet['items']),1)
+        self.assertTrue(packet['books'][0]['excluded'])
+        self.assertTrue(packet['corrections'])
+
 
 if __name__=='__main__':unittest.main()

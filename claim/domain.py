@@ -28,6 +28,8 @@ class Detection(BaseModel):
     confidence: float = Field(default=0, ge=0, le=1)
     rare_reason: str = ''
     evidence_verified: bool = False  # Set by code only after a separate crop read.
+    crop_box_2d:list[float]=Field(default_factory=list)
+    geometry_method:str='spine_quadrilateral'
 
 
 class Scene(BaseModel):
@@ -95,7 +97,7 @@ def recompute(packet):
         if i['status'] in ('priced','range') and not i.get('excluded') and valid_price(lo,currency) and valid_price(hi,currency) and p['low']<=p['high']:
             eligible_items.append(i)
     for b in books:
-        if b.get('excluded'): review(b['id'],'Excluded by claimant; retained in audit log'); continue
+        if b.get('excluded'): review(b['id'],b.get('exclusion_reason') or 'Excluded by claimant; retained in audit log'); continue
         if b['status']!='identified': review(b['id'], b.get('rare_reason') or 'Spine identity unresolved')
         if b['id_confidence']<0.9: review(b['id'],'Identification confidence below 0.90; model confidence is not calibrated')
         for name in ['spine_height_cm','spine_thickness_cm']:

@@ -8,6 +8,15 @@ _engine=None
 _lock=threading.Lock()
 
 
+def warm_up():
+    """Load the bundled OCR models before the free host accepts a sweep."""
+    import io
+    image=Image.new('RGB',(64,64),'white')
+    image_bytes=io.BytesIO()
+    image.save(image_bytes,format='PNG')
+    read_text(image_bytes.getvalue())
+
+
 def read_text(image_bytes, polygon=None, surface='unknown'):
     global _engine
     image=Image.open(io.BytesIO(image_bytes)).convert('RGB')

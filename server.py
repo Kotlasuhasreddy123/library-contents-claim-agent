@@ -30,7 +30,7 @@ from google.genai import types
 from claim.domain import blank_packet, Detection, empty_price, now, public_packet, recompute
 from claim.measurement import calibration, register, project, spine_dimensions, floor_metrics, polygon_area, iou
 from claim.vision import inspect_frame
-from claim.local_ocr import read_text, supports_title, readable_text
+from claim.local_ocr import read_text, supports_title, readable_text, warm_up
 from claim.corrections import register_book, inventory_result
 from claim.scan_actions import apply_tool, claimant_command, LIVE_INSTRUCTION
 from claim.evidence import sanitize_scene
@@ -46,6 +46,17 @@ DATA=Path(os.getenv('DATA_DIR','data'))
 if not DATA.is_absolute(): DATA=ROOT/DATA
 DATA.mkdir(parents=True,exist_ok=True)
 app=FastAPI(title='ShelfLedger - Library contents inventory')
+
+
+@app.on_event('startup')
+async def prepare_local_reader():
+    # Render's free CPU needs longer to load OCR models after an idle restart.
+    # Load them before the service accepts camera frames; a failure still leaves
+    # saved evidence and the manual title action available.
+    try:
+        await asyncio.wait_for(asyncio.to_thread(warm_up),45)
+    except Exception as error:
+        print('Local OCR warm-up failed: '+type(error).__name__,flush=True)
 
 
 @app.middleware('http')
@@ -161,7 +172,7 @@ def health(request:Request):
     return dict(ok=True,has_api_key=bool(os.getenv('GOOGLE_API_KEY')),
         access_required=False,hosted=hosted(),ephemeral_storage=os.getenv('CAPTURE_STORAGE_EPHEMERAL')=='1',
         live_model=os.getenv('LIVE_MODEL','gemini-3.8-live'),vision_model=os.getenv('VISION_MODEL','gemini-3.1-flash-lite'),
-        app_version='2026-10-12-title-ocr-brief')
+        app_version='2026-10-12-title-ocr-warmup')
 
 
 @app.get('/docs/{name}')
@@ -402,11 +413,12 @@ async def analyze(s,ref,zone,send):
         if ref not in s.ocr_frames:
             s.ocr_frames.add(ref);ocr_start=time.monotonic()
             try:
-                rows=await asyncio.wait_for(asyncio.to_thread(read_text,(s.path/ref).read_bytes()),8)
+                rows=await asyncio.wait_for(asyncio.to_thread(read_text,(s.path/ref).read_bytes()),30)
                 (s.path/(Path(ref).stem+'.ocr.json')).write_text(json.dumps(rows,indent=2),encoding='utf-8')
                 s.packet['stage_log'].append(dict(stage='local_ocr',frame_ref=ref,seconds=round(time.monotonic()-ocr_start,3),status='read' if rows else 'no_readable_text'))
                 if rows and s.ocr_callback and s.ended is None: await s.ocr_callback(ref,rows)
             except Exception as error:
+                s.ocr_frames.discard(ref)
                 s.packet['stage_log'].append(dict(stage='local_ocr',frame_ref=ref,seconds=round(time.monotonic()-ocr_start,3),status=type(error).__name__))
         if s.packet['telemetry']['vision_calls']>=maxcalls:
             s.save();await send(dict(type='state',packet=public_packet(s.packet),latest_frame=s.last,zone=s.zone))

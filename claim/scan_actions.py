@@ -53,7 +53,7 @@ async def record_visual_book(s,args):
         if not (0<=ymin<ymax<=1000 and 0<=xmin<xmax<=1000): raise ValueError()
         poly=[[xmin,ymin],[xmax,ymin],[xmax,ymax],[xmin,ymax]]
         surface=str(args.get('surface') or 'unknown')
-        rows=await asyncio.wait_for(asyncio.to_thread(read_text,(s.path/ref).read_bytes(),poly,surface),8)
+        rows=await asyncio.wait_for(asyncio.to_thread(read_text,(s.path/ref).read_bytes(),poly,surface),30)
         if not supports_title(title,rows):
             return dict(ok=False,saved=False,reason='The cropped camera text did not confirm that title. You can save a claimant-supplied title instead.')
         visible=readable_text(rows);author=verified_text(str(args.get('author') or ''),visible)
